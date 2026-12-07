@@ -5,11 +5,26 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [MessageEntity::class, SendStatus::class, SenderOverride::class, BlockedSender::class], version = 4)
+@Database(entities = [MessageEntity::class, SendStatus::class, SenderOverride::class, BlockedSender::class, TransactionEntity::class], version = 5)
 abstract class AppDatabase : RoomDatabase() {
   abstract fun messages(): MessageDao
   abstract fun sendStatus(): SendStatusDao
   abstract fun senderRules(): SenderRulesDao
+  abstract fun transactions(): TransactionDao
+}
+
+val migrate4To5 = object : Migration(4, 5) {
+  override fun migrate(db: SupportSQLiteDatabase) {
+    db.execSQL("""
+      CREATE TABLE transactions (
+        messageId INTEGER NOT NULL PRIMARY KEY, accountKey TEXT NOT NULL, bankLabel TEXT NOT NULL,
+        normalizedAddress TEXT NOT NULL, last4 TEXT, direction TEXT NOT NULL, amountPaise INTEGER NOT NULL,
+        balancePaise INTEGER, counterparty TEXT, mode TEXT NOT NULL, dateMillis INTEGER NOT NULL,
+        FOREIGN KEY(messageId) REFERENCES messages(providerId) ON UPDATE NO ACTION ON DELETE CASCADE
+      )
+    """.trimIndent())
+    db.execSQL("CREATE INDEX index_transactions_accountKey_dateMillis ON transactions (accountKey, dateMillis)")
+  }
 }
 
 val migrate3To4 = object : Migration(3, 4) {

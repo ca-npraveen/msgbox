@@ -40,6 +40,7 @@ class MessageRepository(
   private val context: Context,
   private val database: AppDatabase,
   private val settings: SettingsRepository,
+  private val finance: FinanceRepository,
   scope: CoroutineScope,
 ) {
   private val dao = database.messages()
@@ -88,6 +89,7 @@ class MessageRepository(
     database.withTransaction {
       senderRules.override(SenderOverride(key, category.name))
       dao.setCategory(key, category.name)
+      dao.conversationIds(key).chunked(SmsProviderReader.BATCH_SIZE).forEach { finance.index(dao.find(it), labels) }
     }
   }
 
@@ -111,7 +113,9 @@ class MessageRepository(
         reader.batches(after) { batch, total ->
           database.withTransaction {
             val previous = dao.find(batch.map { it.id }).associateBy { it.providerId }
-            dao.upsert(batch.map { index(it, previous[it.id], overrides) })
+            val indexed = batch.map { index(it, previous[it.id], overrides) }
+            dao.upsert(indexed)
+            finance.index(indexed, labels)
           }
           after = maxOf(after, batch.last().id)
           count += batch.size

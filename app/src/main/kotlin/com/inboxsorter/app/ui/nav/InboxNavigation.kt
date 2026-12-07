@@ -50,6 +50,10 @@ import com.inboxsorter.app.ui.inbox.InboxScreen
 import com.inboxsorter.app.ui.inbox.InboxViewModel
 import com.inboxsorter.app.ui.onboarding.rememberSmsRole
 import com.inboxsorter.app.ui.settings.SettingsScreen
+import com.inboxsorter.app.ui.finance.AccountScreen
+import com.inboxsorter.app.ui.finance.AccountViewModel
+import com.inboxsorter.app.ui.finance.FinanceScreen
+import com.inboxsorter.app.ui.finance.FinanceViewModel
 
 private enum class InboxTab(val route: String, val label: Int, val icon: ImageVector) {
   Messages("messages", R.string.tab_messages, Icons.AutoMirrored.Outlined.Chat),
@@ -70,6 +74,8 @@ fun InboxNavigation(openedAddress: String? = null, onAddressConsumed: () -> Unit
   var menuOpen by rememberSaveable { mutableStateOf(false) }
   val address = backStackEntry?.arguments?.getString("address")
   val settings = backStackEntry?.destination?.route == "settings"
+  val account = backStackEntry?.arguments?.getString("account")
+  val detail = address != null || account != null || settings
   LaunchedEffect(openedAddress) {
     if (!openedAddress.isNullOrBlank()) {
       navController.navigate("conversation/${Uri.encode(openedAddress)}") { launchSingleTop = true }
@@ -81,7 +87,7 @@ fun InboxNavigation(openedAddress: String? = null, onAddressConsumed: () -> Unit
 
   Scaffold(
     floatingActionButton = {
-      if (defaultSms && address == null && !settings && selectedTab == InboxTab.Messages) {
+      if (defaultSms && !detail && selectedTab == InboxTab.Messages) {
         FloatingActionButton(onClick = { context.startActivity(Intent(context, ComposeActivity::class.java)) }) {
           Icon(Icons.Outlined.Edit, "Compose message")
         }
@@ -89,20 +95,20 @@ fun InboxNavigation(openedAddress: String? = null, onAddressConsumed: () -> Unit
     },
     topBar = {
       TopAppBar(
-        title = { Text(address ?: if (settings) "Settings" else stringResource(selectedTab.label)) },
+        title = { Text(address ?: if (settings) "Settings" else if (account != null) "Account activity" else stringResource(selectedTab.label)) },
         navigationIcon = {
-          if (address != null || settings) IconButton(onClick = { navController.popBackStack() }) {
+          if (detail) IconButton(onClick = { navController.popBackStack() }) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
           }
         },
         actions = {
-          if (address == null && !settings && selectedTab == InboxTab.Messages) IconButton(onClick = {
+          if (!detail && selectedTab == InboxTab.Messages) IconButton(onClick = {
             searchOpen = !searchOpen
             if (!searchOpen) inbox.search.value = ""
           }) {
             Icon(if (searchOpen) Icons.Outlined.Close else Icons.Outlined.Search, if (searchOpen) "Close search" else "Search")
           }
-          if (address == null && !settings) {
+          if (!detail) {
             IconButton(onClick = { menuOpen = true }) { Icon(Icons.Outlined.MoreVert, "More options") }
             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
               DropdownMenuItem(text = { Text("Settings") }, onClick = {
@@ -115,7 +121,7 @@ fun InboxNavigation(openedAddress: String? = null, onAddressConsumed: () -> Unit
       )
     },
     bottomBar = {
-      if (address == null && !settings) NavigationBar {
+      if (!detail) NavigationBar {
         InboxTab.entries.forEach { tab ->
           NavigationBarItem(
             selected = selectedTab == tab,
@@ -142,9 +148,16 @@ fun InboxNavigation(openedAddress: String? = null, onAddressConsumed: () -> Unit
     ) {
       InboxTab.entries.forEach { tab ->
         composable(tab.route) {
-          if (tab == InboxTab.Messages) InboxScreen(inbox, {
-            navController.navigate("conversation/${Uri.encode(it)}")
-          }, searchOpen, container, defaultSms) else Box(Modifier.fillMaxSize())
+          when (tab) {
+            InboxTab.Messages -> InboxScreen(inbox, {
+              navController.navigate("conversation/${Uri.encode(it)}")
+            }, searchOpen, container, defaultSms)
+            InboxTab.Finance -> {
+              val finance: FinanceViewModel = viewModel { FinanceViewModel(container.finance) }
+              FinanceScreen(finance) { navController.navigate("finance/${Uri.encode(it)}") }
+            }
+            InboxTab.Reminders -> Box(Modifier.fillMaxSize())
+          }
         }
       }
       composable("conversation/{address}") { entry ->
@@ -153,6 +166,11 @@ fun InboxNavigation(openedAddress: String? = null, onAddressConsumed: () -> Unit
         ConversationScreen(conversation, container, defaultSms)
       }
       composable("settings") { SettingsScreen(container) }
+      composable("finance/{account}") { entry ->
+        val key = entry.arguments?.getString("account") ?: return@composable
+        val activity: AccountViewModel = viewModel { AccountViewModel(key, container.finance) }
+        AccountScreen(activity)
+      }
     }
   }
 }

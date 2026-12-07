@@ -36,3 +36,8 @@
 - Confirmed the Phase 3 APK opens SMS links and receives a synthetic SMS while holding the default role on the API 35 emulator.
 - Added persistent stars, sender category overrides, blocking and unblocking, conversation actions, and a background re-sort that preserves overrides.
 - Debug build, 15 JVM tests, and lint passed.
+
+## 2026-12-07 — Phase 5: Add the finance tab
+
+- Indexed parsed debits, credits, account suffixes, and reported balances in Room. Finance shows monthly totals, account history, and the date attached to each reported balance.
+- Debug build, 15 JVM tests, and lint passed. The user’s anonymized bank SMS are still needed to verify their formats.

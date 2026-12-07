@@ -6,6 +6,8 @@ import com.inboxsorter.app.data.db.AppDatabase
 import com.inboxsorter.app.data.db.migrate1To2
 import com.inboxsorter.app.data.db.migrate2To3
 import com.inboxsorter.app.data.db.migrate3To4
+import com.inboxsorter.app.data.db.migrate4To5
+import com.inboxsorter.app.data.repo.FinanceRepository
 import com.inboxsorter.app.data.repo.MessageRepository
 import com.inboxsorter.app.data.repo.SettingsRepository
 import com.inboxsorter.app.data.telephony.ContactsLookup
@@ -22,7 +24,8 @@ class AppContainer(context: Context) {
   val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
   val settings by lazy { SettingsRepository(applicationContext) }
   val contacts by lazy { ContactsLookup(applicationContext) }
-  val messages by lazy { MessageRepository(applicationContext, database, settings, scope) }
+  val finance by lazy { FinanceRepository(database.transactions()) }
+  val messages by lazy { MessageRepository(applicationContext, database, settings, finance, scope) }
   val role by lazy { SmsRole(applicationContext) }
   val writer by lazy { SmsProviderWriter(applicationContext, role) }
   val sender by lazy { SmsSender(applicationContext, role, writer, database.sendStatus()) }
@@ -30,7 +33,7 @@ class AppContainer(context: Context) {
 
   val database: AppDatabase by lazy {
     Room.databaseBuilder(applicationContext, AppDatabase::class.java, "inbox-sorter.db")
-      .addMigrations(migrate1To2, migrate2To3, migrate3To4)
+      .addMigrations(migrate1To2, migrate2To3, migrate3To4, migrate4To5)
       .build()
   }
 }
