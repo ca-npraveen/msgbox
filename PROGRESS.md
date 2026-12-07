@@ -19,3 +19,8 @@
 - Implemented Android-independent sender, category, OTP, money, transaction, bill, and travel parsing. Fixture expectations remain unchanged.
 - All 9 fixture cases and 6 parser edge tests passed. Debug APK, unit tests, and lint succeeded.
 - Next is Phase 2, indexing Android SMS and displaying the inbox.
+
+## 2026-12-07 — Phase 2: Build the read-only SMS inbox
+
+- Added SMS and contacts permissions, Room migration, batched provider indexing and reconciliation, searchable conversations, category filters, and unread indicators.
+- Debug build, all 15 JVM tests and lint passed. Physical-device import verification is pending.

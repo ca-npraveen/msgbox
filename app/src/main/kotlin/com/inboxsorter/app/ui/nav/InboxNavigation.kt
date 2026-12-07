@@ -1,14 +1,19 @@
 package com.inboxsorter.app.ui.nav
 
+import android.net.Uri
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Chat
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Event
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -16,15 +21,25 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.inboxsorter.app.R
+import com.inboxsorter.app.App
+import com.inboxsorter.app.ui.conversation.ConversationScreen
+import com.inboxsorter.app.ui.conversation.ConversationViewModel
+import com.inboxsorter.app.ui.inbox.InboxScreen
+import com.inboxsorter.app.ui.inbox.InboxViewModel
 
 private enum class InboxTab(val route: String, val label: Int, val icon: ImageVector) {
   Messages("messages", R.string.tab_messages, Icons.AutoMirrored.Outlined.Chat),
@@ -35,15 +50,36 @@ private enum class InboxTab(val route: String, val label: Int, val icon: ImageVe
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun InboxNavigation() {
+  val container = (LocalContext.current.applicationContext as App).container
+  val inbox: InboxViewModel = viewModel { InboxViewModel(container) }
   val navController = rememberNavController()
   val backStackEntry by navController.currentBackStackEntryAsState()
+  var searchOpen by rememberSaveable { mutableStateOf(false) }
+  val address = backStackEntry?.arguments?.getString("address")
   val selectedTab = InboxTab.entries.firstOrNull { it.route == backStackEntry?.destination?.route }
     ?: InboxTab.Messages
 
   Scaffold(
-    topBar = { TopAppBar(title = { Text(stringResource(selectedTab.label)) }) },
+    topBar = {
+      TopAppBar(
+        title = { Text(address ?: stringResource(selectedTab.label)) },
+        navigationIcon = {
+          if (address != null) IconButton(onClick = { navController.popBackStack() }) {
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+          }
+        },
+        actions = {
+          if (address == null && selectedTab == InboxTab.Messages) IconButton(onClick = {
+            searchOpen = !searchOpen
+            if (!searchOpen) inbox.search.value = ""
+          }) {
+            Icon(if (searchOpen) Icons.Outlined.Close else Icons.Outlined.Search, if (searchOpen) "Close search" else "Search")
+          }
+        },
+      )
+    },
     bottomBar = {
-      NavigationBar {
+      if (address == null) NavigationBar {
         InboxTab.entries.forEach { tab ->
           NavigationBarItem(
             selected = selectedTab == tab,
@@ -69,7 +105,16 @@ fun InboxNavigation() {
       modifier = Modifier.padding(contentPadding),
     ) {
       InboxTab.entries.forEach { tab ->
-        composable(tab.route) { Box(Modifier.fillMaxSize()) }
+        composable(tab.route) {
+          if (tab == InboxTab.Messages) InboxScreen(inbox, {
+            navController.navigate("conversation/${Uri.encode(it)}")
+          }, searchOpen) else Box(Modifier.fillMaxSize())
+        }
+      }
+      composable("conversation/{address}") { entry ->
+        val key = entry.arguments?.getString("address") ?: return@composable
+        val conversation: ConversationViewModel = viewModel { ConversationViewModel(key, container) }
+        ConversationScreen(conversation)
       }
     }
   }

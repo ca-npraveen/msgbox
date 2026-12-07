@@ -1,9 +1,11 @@
 package com.inboxsorter.app.data.db
 
 import androidx.room.Entity
+import androidx.room.ColumnInfo
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
-@Entity(tableName = "messages")
+@Entity(tableName = "messages", indices = [Index("normalizedAddress", "dateMillis")])
 data class MessageEntity(
   @PrimaryKey val providerId: Long,
   val threadId: Long,
@@ -19,4 +21,5 @@ data class MessageEntity(
   val otpCode: String?,
   val starred: Boolean,
   val parserVersion: Int,
+  @ColumnInfo(defaultValue = "0") val dateSentMillis: Long = 0,
 )
