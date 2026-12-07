@@ -1,0 +1,4 @@
+{
+  "_comment": "Map the core sender name (the middle part of headers like VM-KVBANK-S) to a friendly label. Fill this from YOUR OWN inbox. Senders not listed just show their raw name.",
+  "KVBANK": "Karur Vysya Bank"
+}

@@ -1,0 +1,76 @@
+# Fixture cases for the classifier and parsers.
+# The cases below are SYNTHETIC starters that show the format.
+# ADD 30-50 REAL SMS FROM YOUR OWN PHONE below them (anonymise names/digits, keep the wording).
+# Amounts are in rupees here; the code stores paise.
+
+### case: personal number
+sender: +919876543210
+body: I'll call you back.
+expect.category: PERSONAL
+expect.otp: none
+expect.txn: none
+expect.reminder: none
+
+### case: otp with suffix S
+sender: VM-KVBANK-S
+body: 482913 is your OTP for login. Valid for 5 mins. Do not share it with anyone.
+expect.category: TRANSACTION
+expect.otp: 482913
+expect.txn: none
+expect.reminder: none
+
+### case: otp must not pick the amount
+sender: AX-HDFCBK-S
+body: OTP for txn of Rs.2,500.00 at AMAZON on card XX4321 is 731904. Do not share.
+expect.category: TRANSACTION
+expect.otp: 731904
+expect.txn: none
+expect.reminder: none
+
+### case: upi debit with balance
+sender: JD-KVBANK-T
+body: Your A/c XX1234 is debited for Rs.1,250.00 on 02-11-26 towards UPI to shop.abc@okaxis. Avl Bal Rs.10,432.55
+expect.category: TRANSACTION
+expect.otp: none
+expect.txn: DEBIT 1250.00 last4=1234 bal=10432.55
+expect.reminder: none
+
+### case: credit without balance
+sender: VM-KVBANK-S
+body: INR 15,000.00 credited to A/c XX1234 by NEFT on 01-11-26.
+expect.category: TRANSACTION
+expect.otp: none
+expect.txn: CREDIT 15000.00 last4=1234 bal=none
+expect.reminder: none
+
+### case: card bill due
+sender: AD-SBICRD-S
+body: Total Amt Due Rs.4,500.00 on your card XX9876. Min Amt Due Rs.225.00. Payment due date 15-Dec-26.
+expect.category: TRANSACTION
+expect.otp: none
+expect.txn: none
+expect.reminder: BILL 2026-12-15 amount=4500.00
+
+### case: train pnr
+sender: VM-IRCTCI-S
+body: PNR:4512367890,TRN:12711,DOJ:20-12-26,SL,MAS-BZA,Dep:22:10,Booked.
+expect.category: TRANSACTION
+expect.otp: none
+expect.txn: none
+expect.reminder: TRAIN 2026-12-20
+
+### case: promotion by suffix
+sender: BZ-SHOPXY-P
+body: Mega sale! Flat 60% off + extra cashback. Hurry, offer ends tonight. T&C apply.
+expect.category: PROMOTION
+expect.otp: none
+expect.txn: none
+expect.reminder: none
+
+### case: promotion without suffix by keywords
+sender: JM-LOANZZ
+body: Congrats! You are pre-approved for a loan up to Rs.5,00,000. Click to claim offer now.
+expect.category: PROMOTION
+expect.otp: none
+expect.txn: none
+expect.reminder: none
