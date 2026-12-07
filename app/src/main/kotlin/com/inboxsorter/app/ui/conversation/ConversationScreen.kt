@@ -37,10 +37,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.inboxsorter.app.AppContainer
 import com.inboxsorter.app.ComposeActivity
+import com.inboxsorter.app.data.db.MessageEntity
 import com.inboxsorter.app.domain.classify.SenderHeader
 import com.inboxsorter.app.domain.classify.SenderHeaderParser
 import com.inboxsorter.app.ui.compose.MessageComposer
 import com.inboxsorter.app.ui.inbox.smsDate
+import com.inboxsorter.app.ui.reminders.ReminderEditor
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -60,6 +62,9 @@ class ConversationViewModel(val address: String, private val container: AppConta
   fun markRead(ids: List<Long>) = edit { container.writer.markRead(ids, true) }
   fun delete(id: Long) = edit { container.writer.delete(listOf(id)) }
   fun star(id: Long, starred: Boolean) = edit { container.messages.starMessage(id, starred) }
+  fun remind(message: MessageEntity, title: String, due: Long) = edit {
+    container.reminders.custom(title, message.body, due, message)
+  }
 
   private fun edit(action: suspend () -> Unit) {
     viewModelScope.launch {
@@ -82,6 +87,7 @@ fun ConversationScreen(model: ConversationViewModel, container: AppContainer, de
   val clipboard = context.getSystemService(ClipboardManager::class.java)
   var menu by remember { mutableStateOf<Long?>(null) }
   var delete by remember { mutableStateOf<Long?>(null) }
+  var reminder by remember { mutableStateOf<MessageEntity?>(null) }
   val unread = messages.filter { it.type == Sms.MESSAGE_TYPE_INBOX && !it.read }.map { it.providerId }
   LaunchedEffect(defaultSms, unread) {
     if (defaultSms && unread.isNotEmpty()) model.markRead(unread)
@@ -130,6 +136,10 @@ fun ConversationScreen(model: ConversationViewModel, container: AppContainer, de
                 model.star(message.providerId, !message.starred)
                 menu = null
               })
+              DropdownMenuItem(text = { Text("Remind me") }, onClick = {
+                reminder = message
+                menu = null
+              })
               if (defaultSms) DropdownMenuItem(text = { Text("Forward") }, onClick = {
                 context.startActivity(Intent(context, ComposeActivity::class.java).putExtra("sms_body", message.body))
                 menu = null
@@ -160,5 +170,11 @@ fun ConversationScreen(model: ConversationViewModel, container: AppContainer, de
       confirmButton = { TextButton(onClick = { model.delete(id); delete = null }) { Text("Delete") } },
       dismissButton = { TextButton(onClick = { delete = null }) { Text("Cancel") } },
     )
+  }
+  reminder?.let { message ->
+    ReminderEditor(initialTitle = "SMS reminder", onClose = { reminder = null }) { title, due ->
+      model.remind(message, title, due)
+      reminder = null
+    }
   }
 }

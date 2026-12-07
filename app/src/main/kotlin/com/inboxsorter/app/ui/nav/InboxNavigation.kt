@@ -2,8 +2,6 @@ package com.inboxsorter.app.ui.nav
 
 import android.net.Uri
 import android.content.Intent
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Chat
@@ -54,6 +52,8 @@ import com.inboxsorter.app.ui.finance.AccountScreen
 import com.inboxsorter.app.ui.finance.AccountViewModel
 import com.inboxsorter.app.ui.finance.FinanceScreen
 import com.inboxsorter.app.ui.finance.FinanceViewModel
+import com.inboxsorter.app.ui.reminders.ReminderViewModel
+import com.inboxsorter.app.ui.reminders.RemindersScreen
 
 private enum class InboxTab(val route: String, val label: Int, val icon: ImageVector) {
   Messages("messages", R.string.tab_messages, Icons.AutoMirrored.Outlined.Chat),
@@ -156,7 +156,10 @@ fun InboxNavigation(openedAddress: String? = null, onAddressConsumed: () -> Unit
               val finance: FinanceViewModel = viewModel { FinanceViewModel(container.finance) }
               FinanceScreen(finance) { navController.navigate("finance/${Uri.encode(it)}") }
             }
-            InboxTab.Reminders -> Box(Modifier.fillMaxSize())
+            InboxTab.Reminders -> {
+              val reminders: ReminderViewModel = viewModel { ReminderViewModel(container.reminders) }
+              RemindersScreen(reminders) { navController.navigate("conversation/${Uri.encode(it)}") }
+            }
           }
         }
       }

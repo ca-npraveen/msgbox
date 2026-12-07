@@ -41,3 +41,8 @@
 
 - Indexed parsed debits, credits, account suffixes, and reported balances in Room. Finance shows monthly totals, account history, and the date attached to each reported balance.
 - Debug build, 15 JVM tests, and lint passed. The user’s anonymized bank SMS are still needed to verify their formats.
+
+## 2026-12-07 — Phase 6: Schedule SMS and custom reminders
+
+- Added dated bill, train, and flight reminders, custom reminders, source SMS links, and Done, Snooze, and Delete actions.
+- WorkManager schedules future reminders by unique reminder ID. Debug build, all 15 JVM tests, and lint passed. A two-minute emulator notification check is in progress.

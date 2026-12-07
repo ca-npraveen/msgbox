@@ -5,12 +5,26 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [MessageEntity::class, SendStatus::class, SenderOverride::class, BlockedSender::class, TransactionEntity::class], version = 5)
+@Database(entities = [MessageEntity::class, SendStatus::class, SenderOverride::class, BlockedSender::class, TransactionEntity::class, ReminderEntity::class], version = 6)
 abstract class AppDatabase : RoomDatabase() {
   abstract fun messages(): MessageDao
   abstract fun sendStatus(): SendStatusDao
   abstract fun senderRules(): SenderRulesDao
   abstract fun transactions(): TransactionDao
+  abstract fun reminders(): ReminderDao
+}
+
+val migrate5To6 = object : Migration(5, 6) {
+  override fun migrate(db: SupportSQLiteDatabase) {
+    db.execSQL("""
+      CREATE TABLE reminders (
+        id TEXT NOT NULL PRIMARY KEY, sourceMessageId INTEGER, sourceAddress TEXT, sourceDateMillis INTEGER,
+        type TEXT NOT NULL, title TEXT NOT NULL, details TEXT NOT NULL,
+        dueAtMillis INTEGER NOT NULL, notifyAtMillis INTEGER NOT NULL, secondNotifyAtMillis INTEGER,
+        amountPaise INTEGER, status TEXT NOT NULL
+      )
+    """.trimIndent())
+  }
 }
 
 val migrate4To5 = object : Migration(4, 5) {

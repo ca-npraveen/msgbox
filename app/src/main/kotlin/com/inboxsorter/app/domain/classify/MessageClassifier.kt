@@ -5,7 +5,7 @@ enum class Category { PERSONAL, TRANSACTION, PROMOTION }
 data class Classification(val category: Category, val otpCode: String?)
 
 object MessageClassifier {
-  const val parserVersion = 2
+  const val parserVersion = 3
   private val transactionSignals = signals(
     "debited", "credited", "a/c", "acct", "upi", "txn", "otp", "balance", "avl bal",
     "due", "pnr", "booked", "order", "delivered", "shipped", "refund", "emi", "bill",
