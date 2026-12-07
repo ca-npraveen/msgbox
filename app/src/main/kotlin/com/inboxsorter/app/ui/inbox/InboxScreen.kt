@@ -9,7 +9,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +23,9 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Badge
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -51,6 +54,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.inboxsorter.app.AppContainer
+import com.inboxsorter.app.domain.classify.Category
 import com.inboxsorter.app.ui.onboarding.SmsOnboarding
 import java.time.Instant
 import java.time.LocalDate
@@ -83,6 +87,10 @@ fun InboxScreen(
   val state by model.uiState.collectAsStateWithLifecycle()
   val filter by model.filter.collectAsStateWithLifecycle()
   val search by model.search.collectAsStateWithLifecycle()
+  val actionError by model.actionError.collectAsStateWithLifecycle()
+  var menuKey by remember { mutableStateOf<String?>(null) }
+  var confirm by remember { mutableStateOf<DisplayThread?>(null) }
+  var move by remember { mutableStateOf<DisplayThread?>(null) }
 
   if (!permitted) {
     Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
@@ -98,6 +106,7 @@ fun InboxScreen(
   }
   Column(Modifier.fillMaxSize()) {
     if (!defaultSms) SmsOnboarding(container)
+    actionError?.let { Text(it, Modifier.padding(12.dp), color = MaterialTheme.colorScheme.error) }
     if (searchOpen) {
       OutlinedTextField(
         search, { model.search.value = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp),
@@ -132,7 +141,19 @@ fun InboxScreen(
     }
     LazyColumn {
       items(state.threads, key = { it.row.normalizedAddress }) { thread ->
-        ConversationRow(thread) { onOpen(thread.row.normalizedAddress) }
+        Box {
+          ConversationRow(thread, onLongPress = { menuKey = thread.row.normalizedAddress }) {
+            onOpen(thread.row.normalizedAddress)
+          }
+          DropdownMenu(expanded = menuKey == thread.row.normalizedAddress, onDismissRequest = { menuKey = null }) {
+            DropdownMenuItem(text = { Text(if (thread.row.starred) "Unstar" else "Star") }, onClick = { model.star(thread.row); menuKey = null })
+            if (defaultSms) DropdownMenuItem(text = { Text(if (thread.row.unread > 0) "Mark read" else "Mark unread") },
+              onClick = { model.mark(thread.row); menuKey = null })
+            DropdownMenuItem(text = { Text("Move to category") }, onClick = { move = thread; menuKey = null })
+            DropdownMenuItem(text = { Text("Block sender") }, onClick = { model.block(thread.row); menuKey = null })
+            if (defaultSms) DropdownMenuItem(text = { Text("Delete conversation") }, onClick = { confirm = thread; menuKey = null })
+          }
+        }
         HorizontalDivider(Modifier.padding(start = 72.dp))
       }
       if (state.threads.size >= 100 && state.threads.size % 100 == 0) {
@@ -140,13 +161,34 @@ fun InboxScreen(
       }
     }
   }
+  move?.let { thread ->
+    AlertDialog(
+      onDismissRequest = { move = null }, title = { Text("Move to category") },
+      text = {
+        Column {
+          listOf(Category.PERSONAL, Category.TRANSACTION, Category.PROMOTION).zip(InboxFilter.entries).forEach { (category, item) ->
+            TextButton(onClick = { model.move(thread.row, category); move = null }) { Text(item.title) }
+          }
+        }
+      },
+      confirmButton = { TextButton(onClick = { move = null }) { Text("Cancel") } },
+    )
+  }
+  confirm?.let { thread ->
+    AlertDialog(
+      onDismissRequest = { confirm = null }, title = { Text("Delete conversation?") },
+      text = { Text("This permanently removes all messages from ${thread.title} from the phone’s SMS store.") },
+      confirmButton = { TextButton(onClick = { model.delete(thread.row); confirm = null }) { Text("Delete") } },
+      dismissButton = { TextButton(onClick = { confirm = null }) { Text("Cancel") } },
+    )
+  }
 }
 
 @Composable
-private fun ConversationRow(thread: DisplayThread, onOpen: () -> Unit) {
+private fun ConversationRow(thread: DisplayThread, onLongPress: () -> Unit, onOpen: () -> Unit) {
   val unread = thread.row.unread > 0
   Row(
-    Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(horizontal = 16.dp, vertical = 12.dp),
+    Modifier.fillMaxWidth().combinedClickable(onClick = onOpen, onLongClick = onLongPress).padding(horizontal = 16.dp, vertical = 12.dp),
     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     Avatar(thread.contact?.thumbnail, thread.contact?.name?.firstOrNull()?.uppercase() ?: "#")

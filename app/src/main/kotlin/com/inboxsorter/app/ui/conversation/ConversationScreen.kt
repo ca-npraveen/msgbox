@@ -2,6 +2,7 @@ package com.inboxsorter.app.ui.conversation
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Intent
 import android.os.PersistableBundle
 import android.provider.Telephony.Sms
 import androidx.compose.foundation.combinedClickable
@@ -35,6 +36,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.inboxsorter.app.AppContainer
+import com.inboxsorter.app.ComposeActivity
 import com.inboxsorter.app.domain.classify.SenderHeader
 import com.inboxsorter.app.domain.classify.SenderHeaderParser
 import com.inboxsorter.app.ui.compose.MessageComposer
@@ -57,6 +59,7 @@ class ConversationViewModel(val address: String, private val container: AppConta
   fun loadMore() { limit.value += 100 }
   fun markRead(ids: List<Long>) = edit { container.writer.markRead(ids, true) }
   fun delete(id: Long) = edit { container.writer.delete(listOf(id)) }
+  fun star(id: Long, starred: Boolean) = edit { container.messages.starMessage(id, starred) }
 
   private fun edit(action: suspend () -> Unit) {
     viewModelScope.launch {
@@ -75,7 +78,8 @@ fun ConversationScreen(model: ConversationViewModel, container: AppContainer, de
   val messages by model.uiState.collectAsStateWithLifecycle()
   val statuses by model.sendStatus.collectAsStateWithLifecycle()
   val error by model.error.collectAsStateWithLifecycle()
-  val clipboard = LocalContext.current.getSystemService(ClipboardManager::class.java)
+  val context = LocalContext.current
+  val clipboard = context.getSystemService(ClipboardManager::class.java)
   var menu by remember { mutableStateOf<Long?>(null) }
   var delete by remember { mutableStateOf<Long?>(null) }
   val unread = messages.filter { it.type == Sms.MESSAGE_TYPE_INBOX && !it.read }.map { it.providerId }
@@ -120,6 +124,14 @@ fun ConversationScreen(model: ConversationViewModel, container: AppContainer, de
             DropdownMenu(expanded = menu == message.providerId, onDismissRequest = { menu = null }) {
               DropdownMenuItem(text = { Text("Copy") }, onClick = {
                 clipboard.setPrimaryClip(ClipData.newPlainText("Message", message.body))
+                menu = null
+              })
+              DropdownMenuItem(text = { Text(if (message.starred) "Unstar" else "Star") }, onClick = {
+                model.star(message.providerId, !message.starred)
+                menu = null
+              })
+              if (defaultSms) DropdownMenuItem(text = { Text("Forward") }, onClick = {
+                context.startActivity(Intent(context, ComposeActivity::class.java).putExtra("sms_body", message.body))
                 menu = null
               })
               if (defaultSms) DropdownMenuItem(text = { Text("Delete") }, onClick = {

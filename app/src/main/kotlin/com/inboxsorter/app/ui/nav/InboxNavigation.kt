@@ -13,10 +13,13 @@ import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -46,6 +49,7 @@ import com.inboxsorter.app.ui.conversation.ConversationViewModel
 import com.inboxsorter.app.ui.inbox.InboxScreen
 import com.inboxsorter.app.ui.inbox.InboxViewModel
 import com.inboxsorter.app.ui.onboarding.rememberSmsRole
+import com.inboxsorter.app.ui.settings.SettingsScreen
 
 private enum class InboxTab(val route: String, val label: Int, val icon: ImageVector) {
   Messages("messages", R.string.tab_messages, Icons.AutoMirrored.Outlined.Chat),
@@ -63,7 +67,9 @@ fun InboxNavigation(openedAddress: String? = null, onAddressConsumed: () -> Unit
   val navController = rememberNavController()
   val backStackEntry by navController.currentBackStackEntryAsState()
   var searchOpen by rememberSaveable { mutableStateOf(false) }
+  var menuOpen by rememberSaveable { mutableStateOf(false) }
   val address = backStackEntry?.arguments?.getString("address")
+  val settings = backStackEntry?.destination?.route == "settings"
   LaunchedEffect(openedAddress) {
     if (!openedAddress.isNullOrBlank()) {
       navController.navigate("conversation/${Uri.encode(openedAddress)}") { launchSingleTop = true }
@@ -75,7 +81,7 @@ fun InboxNavigation(openedAddress: String? = null, onAddressConsumed: () -> Unit
 
   Scaffold(
     floatingActionButton = {
-      if (defaultSms && address == null && selectedTab == InboxTab.Messages) {
+      if (defaultSms && address == null && !settings && selectedTab == InboxTab.Messages) {
         FloatingActionButton(onClick = { context.startActivity(Intent(context, ComposeActivity::class.java)) }) {
           Icon(Icons.Outlined.Edit, "Compose message")
         }
@@ -83,24 +89,33 @@ fun InboxNavigation(openedAddress: String? = null, onAddressConsumed: () -> Unit
     },
     topBar = {
       TopAppBar(
-        title = { Text(address ?: stringResource(selectedTab.label)) },
+        title = { Text(address ?: if (settings) "Settings" else stringResource(selectedTab.label)) },
         navigationIcon = {
-          if (address != null) IconButton(onClick = { navController.popBackStack() }) {
+          if (address != null || settings) IconButton(onClick = { navController.popBackStack() }) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
           }
         },
         actions = {
-          if (address == null && selectedTab == InboxTab.Messages) IconButton(onClick = {
+          if (address == null && !settings && selectedTab == InboxTab.Messages) IconButton(onClick = {
             searchOpen = !searchOpen
             if (!searchOpen) inbox.search.value = ""
           }) {
             Icon(if (searchOpen) Icons.Outlined.Close else Icons.Outlined.Search, if (searchOpen) "Close search" else "Search")
           }
+          if (address == null && !settings) {
+            IconButton(onClick = { menuOpen = true }) { Icon(Icons.Outlined.MoreVert, "More options") }
+            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+              DropdownMenuItem(text = { Text("Settings") }, onClick = {
+                menuOpen = false
+                navController.navigate("settings")
+              })
+            }
+          }
         },
       )
     },
     bottomBar = {
-      if (address == null) NavigationBar {
+      if (address == null && !settings) NavigationBar {
         InboxTab.entries.forEach { tab ->
           NavigationBarItem(
             selected = selectedTab == tab,
@@ -137,6 +152,7 @@ fun InboxNavigation(openedAddress: String? = null, onAddressConsumed: () -> Unit
         val conversation: ConversationViewModel = viewModel { ConversationViewModel(key, container) }
         ConversationScreen(conversation, container, defaultSms)
       }
+      composable("settings") { SettingsScreen(container) }
     }
   }
 }

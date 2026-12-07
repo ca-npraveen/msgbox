@@ -30,3 +30,9 @@
 - Confirmed a synthetic emulator SMS reached the Phase 2 read-only inbox.
 - Added Android SMS role onboarding, inbound provider writes, multipart send and delivery tracking, per-category notifications, OTP copy, compose intents, and confirmed deletion.
 - Debug build, 15 JVM tests, and lint passed. Carrier delivery, dual-SIM routing, and OTP notification Copy still need real-phone verification.
+
+## 2026-12-07 — Phase 4: Organize conversations and senders
+
+- Confirmed the Phase 3 APK opens SMS links and receives a synthetic SMS while holding the default role on the API 35 emulator.
+- Added persistent stars, sender category overrides, blocking and unblocking, conversation actions, and a background re-sort that preserves overrides.
+- Debug build, 15 JVM tests, and lint passed.

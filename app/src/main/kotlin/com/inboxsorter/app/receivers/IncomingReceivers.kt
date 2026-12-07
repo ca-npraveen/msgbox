@@ -27,6 +27,7 @@ class SmsDeliverReceiver : BroadcastReceiver() {
         ) ?: return@launch
         container.messages.sync()
         val message = container.messages.find(id) ?: return@launch
+        if (container.messages.isBlocked(message.normalizedAddress)) return@launch
         val title = container.contacts.find(address)?.name?.takeIf(String::isNotBlank)
           ?: container.messages.label(address).ifBlank { "Unknown sender" }
         container.notifier.message(message, title, message.category != Category.PROMOTION.name)

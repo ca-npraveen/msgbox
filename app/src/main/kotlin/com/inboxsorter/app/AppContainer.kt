@@ -5,6 +5,7 @@ import androidx.room.Room
 import com.inboxsorter.app.data.db.AppDatabase
 import com.inboxsorter.app.data.db.migrate1To2
 import com.inboxsorter.app.data.db.migrate2To3
+import com.inboxsorter.app.data.db.migrate3To4
 import com.inboxsorter.app.data.repo.MessageRepository
 import com.inboxsorter.app.data.repo.SettingsRepository
 import com.inboxsorter.app.data.telephony.ContactsLookup
@@ -29,7 +30,7 @@ class AppContainer(context: Context) {
 
   val database: AppDatabase by lazy {
     Room.databaseBuilder(applicationContext, AppDatabase::class.java, "inbox-sorter.db")
-      .addMigrations(migrate1To2, migrate2To3)
+      .addMigrations(migrate1To2, migrate2To3, migrate3To4)
       .build()
   }
 }
