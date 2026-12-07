@@ -130,15 +130,14 @@ class MessageRepository(
         }
         val states = reader.states()
         database.withTransaction {
-          dao.ids().chunked(SmsProviderReader.BATCH_SIZE).forEach { ids ->
-            dao.delete(ids.filterNot(states::containsKey))
-            val existing = dao.find(ids.filter(states::containsKey))
-            val changes = existing.mapNotNull { message ->
-              val current = states.getValue(message.providerId)
-              if (current.read == message.read && current.type == message.type) null
-              else message.copy(read = current.read, type = current.type)
+          val indexed = dao.states()
+          indexed.asSequence().map { it.providerId }.filterNot(states::containsKey)
+            .chunked(SmsProviderReader.BATCH_SIZE).forEach { dao.delete(it) }
+          indexed.forEach { message ->
+            val current = states[message.providerId]
+            if (current != null && (current.read != message.read || current.type != message.type)) {
+              dao.updateState(message.providerId, current.read, current.type)
             }
-            if (changes.isNotEmpty()) dao.upsert(changes)
           }
         }
         settings.saveLastSyncedId(after)

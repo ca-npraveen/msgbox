@@ -80,7 +80,7 @@ class SmsSender(
       status.put(updated)
       if (role.held()) {
         if (updated.failed) writer.updateType(id, Sms.MESSAGE_TYPE_FAILED)
-        else if (updated.sent.split(',').size == updated.total && updated.sent.isNotEmpty()) {
+        else if (kind == "sent" && updated.sent.isNotEmpty() && updated.sent.split(',').size == updated.total && updated.sent != current.sent) {
           writer.updateType(id, Sms.MESSAGE_TYPE_SENT)
         }
       }

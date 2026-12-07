@@ -14,6 +14,8 @@ data class ThreadRow(
   val starred: Boolean,
 )
 
+data class IndexedSmsState(val providerId: Long, val read: Boolean, val type: Int)
+
 @Dao
 interface MessageDao {
   @Query("""
@@ -60,11 +62,22 @@ interface MessageDao {
   @Query("SELECT EXISTS(SELECT 1 FROM messages WHERE parserVersion < :version)")
   suspend fun needsReparse(version: Int): Boolean
 
+  @Query("""
+    SELECT providerId FROM messages WHERE starred = 0 AND type = 1 AND (
+      (:otpCutoff IS NOT NULL AND isOtp = 1 AND dateMillis < :otpCutoff)
+      OR (:promotionCutoff IS NOT NULL AND category = 'PROMOTION' AND isOtp = 0 AND dateMillis < :promotionCutoff)
+    )
+  """)
+  suspend fun cleanupCandidates(otpCutoff: Long?, promotionCutoff: Long?): List<Long>
+
   @Query("SELECT * FROM messages WHERE providerId IN (:ids)")
   suspend fun find(ids: List<Long>): List<MessageEntity>
 
-  @Query("SELECT providerId FROM messages ORDER BY providerId")
-  suspend fun ids(): List<Long>
+  @Query("SELECT providerId, read, type FROM messages")
+  suspend fun states(): List<IndexedSmsState>
+
+  @Query("UPDATE messages SET read = :read, type = :type WHERE providerId = :id")
+  suspend fun updateState(id: Long, read: Boolean, type: Int)
 
   @Query("DELETE FROM messages WHERE providerId IN (:ids)")
   suspend fun delete(ids: List<Long>)

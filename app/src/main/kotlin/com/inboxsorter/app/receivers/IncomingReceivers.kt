@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.provider.Telephony.Sms
 import com.inboxsorter.app.App
+import com.inboxsorter.app.data.repo.NotificationType
 import com.inboxsorter.app.data.telephony.ProviderSms
 import com.inboxsorter.app.domain.classify.Category
 import kotlinx.coroutines.launch
@@ -30,7 +31,13 @@ class SmsDeliverReceiver : BroadcastReceiver() {
         if (container.messages.isBlocked(message.normalizedAddress)) return@launch
         val title = container.contacts.find(address)?.name?.takeIf(String::isNotBlank)
           ?: container.messages.label(address).ifBlank { "Unknown sender" }
-        container.notifier.message(message, title, message.category != Category.PROMOTION.name)
+        val type = when {
+          message.isOtp -> NotificationType.OTP
+          message.category == Category.PROMOTION.name -> NotificationType.PROMOTIONS
+          message.category == Category.TRANSACTION.name -> NotificationType.TRANSACTIONS
+          else -> NotificationType.PERSONAL
+        }
+        container.notifier.message(message, title, container.settings.current().notifications.getValue(type))
       } catch (_: RuntimeException) {
         container.messages.refresh()
       } finally {

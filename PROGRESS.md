@@ -52,3 +52,11 @@
 - Verified the two-minute reminder notification. An emulator SMS moved into Transactions populated the expected finance balance and spend.
 - Added versioned JSON export and restore with Android’s system file picker. Restore deduplicates by address, date, and body, remaps reminder sources, and restores stars and sender rules.
 - Debug build, 16 JVM tests, and lint passed. The app requires the default SMS role for restore.
+
+## 2026-12-07 — Phase 8: Finish settings, privacy, and performance checks
+
+- Added system, light, and dark themes, notification controls, Finance authentication, and opt-in OTP and promotion retention with a confirmation dialog. Added Android backup exclusions and restricted the manual file picker to local storage.
+- Reduced SMS reconciliation to lightweight provider and Room metadata. An API 35 emulator test indexed 20,000 synthetic messages, checked inbox paging, and verified that blocking hides both starred rows and conversations.
+- The final APK passed assembly, all 16 JVM tests, and all 3 emulator instrumentation tests. Lint reported 0 errors, 20 warnings, and 1 hint. The final merged manifest has no INTERNET permission.
+- On the disposable emulator, verified default-role SMS receipt, SMS compose links, sender category overrides, Finance balance and spend, a two-minute reminder, and JSON export/restore without duplicate SMS. After clearing app data, restoring the JSON also recovered the saved reminder.
+- Physical-phone checks remain for carrier send and delivery status, dual-SIM selection, OTP notification Copy, Finance authentication, scrolling, and the user's bank SMS formats.
