@@ -1,65 +1,51 @@
-/*
- * Copyright 2026 The Android Open Source Project
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- */
-
 package com.inboxsorter.app.ui.theme
 
-import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
 
-private val DarkColorScheme = darkColorScheme(
-    primary = primaryDark,
-    primaryContainer = primaryContainerDark,
-    secondary = secondaryDark,
-    tertiary = tertiaryDark
+private val darkColors = darkColorScheme(
+  primary = Color(0xFF7B8CDE),
+  onPrimary = Color(0xFF10152F),
+  secondaryContainer = Color(0xFF283365),
+  onSecondaryContainer = Color(0xFFDDE2FF),
+  background = Color(0xFF08080A),
+  onBackground = Color(0xFFEDEDF3),
+  surface = Color(0xFF08080A),
+  onSurface = Color(0xFFEDEDF3),
+  surfaceContainer = Color(0xFF171821),
+  onSurfaceVariant = Color(0xFFC7C6D1),
 )
 
-private val LightColorScheme = lightColorScheme(
-    primary = primaryLight,
-    primaryContainer = primaryContainerLight,
-    secondary = secondaryLight,
-    tertiary = tertiaryLight
+private val lightColors = lightColorScheme(
+  primary = Color(0xFF4859AE),
+  onPrimary = Color.White,
+  secondaryContainer = Color(0xFFDDE2FF),
+  onSecondaryContainer = Color(0xFF202B5F),
+  background = Color(0xFFFAF9FE),
+  onBackground = Color(0xFF1B1B24),
+  surface = Color(0xFFFAF9FE),
+  onSurface = Color(0xFF1B1B24),
+  surfaceContainer = Color(0xFFEEEEF7),
+  onSurfaceVariant = Color(0xFF494956),
 )
+
+private val inboxShapes = Shapes(small = CircleShape)
 
 @Composable
 fun InboxSorterTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    // Dynamic color is available on Android 12+
-    dynamicColor: Boolean = false,
-    content: @Composable () -> Unit
+  darkTheme: Boolean = isSystemInDarkTheme(),
+  content: @Composable () -> Unit,
 ) {
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
-    }
-
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = Typography,
-        content = content
-    )
+  MaterialTheme(
+    colorScheme = if (darkTheme) darkColors else lightColors,
+    typography = Typography,
+    shapes = inboxShapes,
+    content = content,
+  )
 }
-

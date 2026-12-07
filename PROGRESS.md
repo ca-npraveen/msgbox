@@ -5,3 +5,11 @@
 - Extracted the starter kit and reviewed the specification, phase instructions, sender map, and nine fixture cases.
 - Found a local JDK and Android SDK. The Inbox Sorter Android Studio template and its Gradle wrapper are still pending, so project versions and the baseline build could not be verified.
 - Phase 0 is next. Inspect the generated template and confirm the Kotlin and KSP pairing before editing Gradle files.
+
+## 2026-12-07 — Phase 0 complete
+
+- Generated the official Empty Activity Compose template with application ID `com.inboxsorter.app`. It uses AGP 9.0.1, Kotlin catalog version 2.3.20, Compose BOM 2026.03.01, compile and target API 37, and minimum API 29.
+- Added the approved KSP 2.3.13 through the version catalog. Wired the application container and Room, exported the v1 schema, and added the Messages, Reminders, and Finance tabs with light and dark themes.
+- `gradlew.bat assembleDebug testDebugUnitTest lintDebug` succeeded. Lint reported 0 errors and 16 warnings. The JVM test task had no source. The API 35 emulator passed both instrumentation tests for tab switching and the empty Room database.
+- The merged manifest has no INTERNET permission. AGP warns that its tested compile SDK range ends at API 36.1. A physical device test is still pending.
+- Next is Phase 1, the pure-Kotlin parsers and fixture-driven JVM tests. The kit's nine synthetic fixtures are in place.
