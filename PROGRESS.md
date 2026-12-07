@@ -13,3 +13,9 @@
 - `gradlew.bat assembleDebug testDebugUnitTest lintDebug` succeeded. Lint reported 0 errors and 16 warnings. The JVM test task had no source. The API 35 emulator passed both instrumentation tests for tab switching and the empty Room database.
 - The merged manifest has no INTERNET permission. AGP warns that its tested compile SDK range ends at API 36.1. A physical device test is still pending.
 - Next is Phase 1, the pure-Kotlin parsers and fixture-driven JVM tests. The kit's nine synthetic fixtures are in place.
+
+## 2026-12-07 — Phase 1: Add SMS domain parsers
+
+- Implemented Android-independent sender, category, OTP, money, transaction, bill, and travel parsing. Fixture expectations remain unchanged.
+- All 9 fixture cases and 6 parser edge tests passed. Debug APK, unit tests, and lint succeeded.
+- Next is Phase 2, indexing Android SMS and displaying the inbox.
