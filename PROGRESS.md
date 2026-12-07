@@ -46,3 +46,9 @@
 
 - Added dated bill, train, and flight reminders, custom reminders, source SMS links, and Done, Snooze, and Delete actions.
 - WorkManager schedules future reminders by unique reminder ID. Debug build, all 15 JVM tests, and lint passed. A two-minute emulator notification check is in progress.
+
+## 2026-12-07 — Phase 7: Export and restore local backups
+
+- Verified the two-minute reminder notification. An emulator SMS moved into Transactions populated the expected finance balance and spend.
+- Added versioned JSON export and restore with Android’s system file picker. Restore deduplicates by address, date, and body, remaps reminder sources, and restores stars and sender rules.
+- Debug build, 16 JVM tests, and lint passed. The app requires the default SMS role for restore.

@@ -10,6 +10,7 @@ import com.inboxsorter.app.data.db.migrate4To5
 import com.inboxsorter.app.data.db.migrate5To6
 import com.inboxsorter.app.data.repo.FinanceRepository
 import com.inboxsorter.app.data.repo.ReminderRepository
+import com.inboxsorter.app.data.repo.BackupRepository
 import com.inboxsorter.app.data.repo.MessageRepository
 import com.inboxsorter.app.data.repo.SettingsRepository
 import com.inboxsorter.app.data.telephony.ContactsLookup
@@ -33,6 +34,7 @@ class AppContainer(context: Context) {
   val writer by lazy { SmsProviderWriter(applicationContext, role) }
   val sender by lazy { SmsSender(applicationContext, role, writer, database.sendStatus()) }
   val notifier by lazy { MessageNotifier(applicationContext) }
+  val backup by lazy { BackupRepository(applicationContext, database, messages, reminders, writer, role) }
 
   val database: AppDatabase by lazy {
     Room.databaseBuilder(applicationContext, AppDatabase::class.java, "inbox-sorter.db")
