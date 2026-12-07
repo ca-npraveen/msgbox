@@ -50,6 +50,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.inboxsorter.app.AppContainer
+import com.inboxsorter.app.ui.onboarding.SmsOnboarding
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -63,6 +65,8 @@ fun InboxScreen(
   model: InboxViewModel,
   onOpen: (String) -> Unit,
   searchOpen: Boolean,
+  container: AppContainer,
+  defaultSms: Boolean,
 ) {
   val context = LocalContext.current
   fun canRead() = context.checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED
@@ -83,6 +87,7 @@ fun InboxScreen(
   if (!permitted) {
     Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
       Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        if (!defaultSms) SmsOnboarding(container)
         Text("Allow SMS access to show messages on this device.")
         Button(onClick = { request.launch(arrayOf(Manifest.permission.READ_SMS, Manifest.permission.READ_CONTACTS)) }) {
           Text("Allow access")
@@ -92,6 +97,7 @@ fun InboxScreen(
     return
   }
   Column(Modifier.fillMaxSize()) {
+    if (!defaultSms) SmsOnboarding(container)
     if (searchOpen) {
       OutlinedTextField(
         search, { model.search.value = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp),

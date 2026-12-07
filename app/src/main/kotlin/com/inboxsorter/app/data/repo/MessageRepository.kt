@@ -66,6 +66,8 @@ class MessageRepository(
     dao.threads(category, starred, search, contactMatches, limit)
 
   fun conversation(key: String, limit: Int) = dao.conversation(key, limit)
+  suspend fun conversationIds(key: String) = dao.conversationIds(key)
+  suspend fun find(id: Long) = dao.find(listOf(id)).firstOrNull()
 
   fun label(address: String): String = labels[SenderHeaderParser.parse(address).normalized] ?: address
 
@@ -116,7 +118,7 @@ class MessageRepository(
     val sender = SenderHeaderParser.parse(sms.address)
     val parsed = MessageClassifier.classify(sms.address, sms.body)
     return MessageEntity(
-      sms.id, sms.threadId, sms.address, sender.normalized, sms.body, sms.date, sms.type, sms.read,
+      sms.id, sms.threadId, sms.address, sender.normalized.ifBlank { "unknown:${sms.threadId}" }, sms.body, sms.date, sms.type, sms.read,
       sms.subscriptionId, parsed.category.name, parsed.otpCode != null, parsed.otpCode,
       previous?.starred ?: false, MessageClassifier.parserVersion, sms.dateSent,
     )

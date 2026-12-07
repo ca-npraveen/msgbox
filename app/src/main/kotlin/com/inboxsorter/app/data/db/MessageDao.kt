@@ -35,6 +35,9 @@ interface MessageDao {
   @Query("SELECT * FROM messages WHERE normalizedAddress = :key ORDER BY dateMillis DESC, providerId DESC LIMIT :limit")
   fun conversation(key: String, limit: Int): Flow<List<MessageEntity>>
 
+  @Query("SELECT providerId FROM messages WHERE normalizedAddress = :key")
+  suspend fun conversationIds(key: String): List<Long>
+
   @Query("SELECT * FROM messages WHERE providerId IN (:ids)")
   suspend fun find(ids: List<Long>): List<MessageEntity>
 

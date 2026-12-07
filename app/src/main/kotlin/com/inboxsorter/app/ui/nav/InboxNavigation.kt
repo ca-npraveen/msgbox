@@ -1,6 +1,7 @@
 package com.inboxsorter.app.ui.nav
 
 import android.net.Uri
+import android.content.Intent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -11,9 +12,11 @@ import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -21,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -36,10 +40,12 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.inboxsorter.app.R
 import com.inboxsorter.app.App
+import com.inboxsorter.app.ComposeActivity
 import com.inboxsorter.app.ui.conversation.ConversationScreen
 import com.inboxsorter.app.ui.conversation.ConversationViewModel
 import com.inboxsorter.app.ui.inbox.InboxScreen
 import com.inboxsorter.app.ui.inbox.InboxViewModel
+import com.inboxsorter.app.ui.onboarding.rememberSmsRole
 
 private enum class InboxTab(val route: String, val label: Int, val icon: ImageVector) {
   Messages("messages", R.string.tab_messages, Icons.AutoMirrored.Outlined.Chat),
@@ -49,17 +55,32 @@ private enum class InboxTab(val route: String, val label: Int, val icon: ImageVe
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun InboxNavigation() {
-  val container = (LocalContext.current.applicationContext as App).container
+fun InboxNavigation(openedAddress: String? = null, onAddressConsumed: () -> Unit = {}) {
+  val context = LocalContext.current
+  val container = (context.applicationContext as App).container
+  val defaultSms = rememberSmsRole(container)
   val inbox: InboxViewModel = viewModel { InboxViewModel(container) }
   val navController = rememberNavController()
   val backStackEntry by navController.currentBackStackEntryAsState()
   var searchOpen by rememberSaveable { mutableStateOf(false) }
   val address = backStackEntry?.arguments?.getString("address")
+  LaunchedEffect(openedAddress) {
+    if (!openedAddress.isNullOrBlank()) {
+      navController.navigate("conversation/${Uri.encode(openedAddress)}") { launchSingleTop = true }
+      onAddressConsumed()
+    }
+  }
   val selectedTab = InboxTab.entries.firstOrNull { it.route == backStackEntry?.destination?.route }
     ?: InboxTab.Messages
 
   Scaffold(
+    floatingActionButton = {
+      if (defaultSms && address == null && selectedTab == InboxTab.Messages) {
+        FloatingActionButton(onClick = { context.startActivity(Intent(context, ComposeActivity::class.java)) }) {
+          Icon(Icons.Outlined.Edit, "Compose message")
+        }
+      }
+    },
     topBar = {
       TopAppBar(
         title = { Text(address ?: stringResource(selectedTab.label)) },
@@ -108,13 +129,13 @@ fun InboxNavigation() {
         composable(tab.route) {
           if (tab == InboxTab.Messages) InboxScreen(inbox, {
             navController.navigate("conversation/${Uri.encode(it)}")
-          }, searchOpen) else Box(Modifier.fillMaxSize())
+          }, searchOpen, container, defaultSms) else Box(Modifier.fillMaxSize())
         }
       }
       composable("conversation/{address}") { entry ->
         val key = entry.arguments?.getString("address") ?: return@composable
         val conversation: ConversationViewModel = viewModel { ConversationViewModel(key, container) }
-        ConversationScreen(conversation)
+        ConversationScreen(conversation, container, defaultSms)
       }
     }
   }

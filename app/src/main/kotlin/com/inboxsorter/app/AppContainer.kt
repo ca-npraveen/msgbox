@@ -4,9 +4,14 @@ import android.content.Context
 import androidx.room.Room
 import com.inboxsorter.app.data.db.AppDatabase
 import com.inboxsorter.app.data.db.migrate1To2
+import com.inboxsorter.app.data.db.migrate2To3
 import com.inboxsorter.app.data.repo.MessageRepository
 import com.inboxsorter.app.data.repo.SettingsRepository
 import com.inboxsorter.app.data.telephony.ContactsLookup
+import com.inboxsorter.app.data.telephony.SmsProviderWriter
+import com.inboxsorter.app.data.telephony.SmsRole
+import com.inboxsorter.app.data.telephony.SmsSender
+import com.inboxsorter.app.notifications.MessageNotifier
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -17,10 +22,14 @@ class AppContainer(context: Context) {
   val settings by lazy { SettingsRepository(applicationContext) }
   val contacts by lazy { ContactsLookup(applicationContext) }
   val messages by lazy { MessageRepository(applicationContext, database, settings, scope) }
+  val role by lazy { SmsRole(applicationContext) }
+  val writer by lazy { SmsProviderWriter(applicationContext, role) }
+  val sender by lazy { SmsSender(applicationContext, role, writer, database.sendStatus()) }
+  val notifier by lazy { MessageNotifier(applicationContext) }
 
   val database: AppDatabase by lazy {
     Room.databaseBuilder(applicationContext, AppDatabase::class.java, "inbox-sorter.db")
-      .addMigrations(migrate1To2)
+      .addMigrations(migrate1To2, migrate2To3)
       .build()
   }
 }

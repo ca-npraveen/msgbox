@@ -24,3 +24,9 @@
 
 - Added SMS and contacts permissions, Room migration, batched provider indexing and reconciliation, searchable conversations, category filters, and unread indicators.
 - Debug build, all 15 JVM tests and lint passed. Physical-device import verification is pending.
+
+## 2026-12-07 — Phase 3: Handle the default SMS role
+
+- Confirmed a synthetic emulator SMS reached the Phase 2 read-only inbox.
+- Added Android SMS role onboarding, inbound provider writes, multipart send and delivery tracking, per-category notifications, OTP copy, compose intents, and confirmed deletion.
+- Debug build, 15 JVM tests, and lint passed. Carrier delivery, dual-SIM routing, and OTP notification Copy still need real-phone verification.
