@@ -5,8 +5,7 @@ import com.inboxsorter.app.domain.classify.MessageClassifier
 import com.inboxsorter.app.domain.classify.SenderHeaderParser
 import com.inboxsorter.app.domain.finance.AmountParser
 import com.inboxsorter.app.domain.finance.TransactionParser
-import com.inboxsorter.app.domain.reminders.BillParser
-import com.inboxsorter.app.domain.reminders.TravelParser
+import com.inboxsorter.app.domain.reminders.ReminderFinder
 import java.io.File
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
@@ -26,7 +25,7 @@ class SmsFixtureTest(private val case: SmsCase) {
       TransactionParser.parse(sender, body)
     } else null
     val core = SenderHeaderParser.parse(sender).normalized
-    val reminder = TravelParser.parse(body, date) ?: BillParser.parse(body, date, core, core)
+    val reminder = ReminderFinder.find(body, date, core, core)
 
     for ((key, expected) in case.fields.filterKeys { it.startsWith("expect.") }) {
       when (key) {

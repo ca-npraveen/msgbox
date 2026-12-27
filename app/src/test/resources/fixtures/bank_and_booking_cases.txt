@@ -1,0 +1,130 @@
+# SYNTHETIC cases. The wording follows common Indian bank and booking SMS layouts.
+# Names, digits, references and amounts are invented. Add your own anonymised SMS below.
+
+### case: account debited by amount without currency
+sender: AD-SAMPLB-S
+body: Dear UPI user A/C X1234 debited by 500.0 on date 02Nov26 trf to CORNER STORE Refno 630712345678. If not u? call 1800111111.
+expect.category: TRANSACTION
+expect.otp: none
+expect.txn: DEBIT 500.00 last4=1234 bal=none
+expect.reminder: none
+
+### case: own account debited while payee credited
+sender: AX-SAMPLB-T
+body: Sample Bank Acct XX123 debited for Rs 500.00 on 02-Nov-26; RAVI KUMAR credited. UPI:630712345678. Call 18001080 for dispute.
+expect.category: TRANSACTION
+expect.otp: none
+expect.txn: DEBIT 500.00 last4=123 bal=none
+expect.reminder: none
+
+### case: sent from account to payee
+sender: VM-SAMPLB-S
+body: Sent Rs.250.00 From Sample Bank A/C *1234 To CITY PHARMACY On 02/11/26 Ref 630712345678 Not You? Call 18002586161
+expect.category: TRANSACTION
+expect.otp: none
+expect.txn: DEBIT 250.00 last4=1234 bal=none
+expect.reminder: none
+
+### case: received in short AC form
+sender: VM-SAMPLB-S
+body: Received Rs.900.00 in your Sample Bank AC X9876 from friend@okbank on 02-11-26.UPI Ref:630712345678.
+expect.category: TRANSACTION
+expect.otp: none
+expect.txn: CREDIT 900.00 last4=9876 bal=none
+expect.reminder: none
+
+### case: card spend with available limit
+sender: JD-SAMPLC-S
+body: INR 1,499.00 spent on Sample Bank Card XX4321 on 02-Nov-26 at BOOK WORLD. Avl Lmt: INR 85,000.50. Not you? SMS BLOCK 4321
+expect.category: TRANSACTION
+expect.otp: none
+expect.txn: DEBIT 1499.00 last4=4321 bal=85000.50
+expect.reminder: none
+
+### case: otp warning does not hide a payment
+sender: AD-SAMPLB-T
+body: Rs.750.00 debited from A/c XX1234 on 02-11-26. Ref 45678901. Never share your OTP or PIN with anyone.
+expect.category: TRANSACTION
+expect.otp: none
+expect.txn: DEBIT 750.00 last4=1234 bal=none
+expect.reminder: none
+
+### case: future debit is not a transaction
+sender: AD-SAMPLB-S
+body: Rs.199.00 will be debited from your A/c XX1234 on 05-11-26 for your mandate.
+expect.category: TRANSACTION
+expect.otp: none
+expect.txn: none
+expect.reminder: none
+
+### case: declined card is not a transaction
+sender: AD-SAMPLB-S
+body: Your purchase of Rs.2,000.00 on card ending 4321 was declined due to a wrong PIN.
+expect.category: TRANSACTION
+expect.otp: none
+expect.txn: none
+expect.reminder: none
+
+### case: shop order received is not income
+sender: VK-SAMPLS-S
+body: Order received! Your order of Rs.899 will arrive by 5 Nov.
+expect.category: TRANSACTION
+expect.otp: none
+expect.txn: none
+expect.reminder: none
+
+### case: hyphenated code
+sender: SAMPLAPP
+body: Your verification code is 123-456.
+expect.category: TRANSACTION
+expect.otp: 123456
+expect.txn: none
+expect.reminder: none
+
+### case: bill with full month name
+sender: AD-SAMPLE-S
+body: Your electricity bill of Rs.1,240.00 is due on 15 December 2026.
+expect.category: TRANSACTION
+expect.otp: none
+expect.txn: none
+expect.reminder: BILL 2026-12-15 amount=1240.00
+
+### case: movie booking
+sender: AD-SAMPLM-S
+body: Booking confirmed! Movie: Sample Story, Screen 2, Seats F7,F8 on 14 Nov 2026 at 7:30 PM.
+expect.category: TRANSACTION
+expect.otp: none
+expect.txn: none
+expect.reminder: MOVIE 2026-11-14
+
+### case: bus ticket
+sender: AD-SAMPLT-S
+body: Bus ticket booked. Boarding point: Main Stand, 20-11-2026 21:15. Seat 12.
+expect.category: TRANSACTION
+expect.otp: none
+expect.txn: none
+expect.reminder: BUS 2026-11-20
+
+### case: doctor appointment
+sender: AD-SAMPLD-S
+body: Your appointment with Dr. Rao is confirmed for 9 Nov 2026, 10:30 AM.
+expect.category: TRANSACTION
+expect.otp: none
+expect.txn: none
+expect.reminder: BOOKING 2026-11-09
+
+### case: cancelled ticket has no reminder
+sender: AD-SAMPLT-S
+body: Your bus ticket booked for 20-11-2026 has been cancelled.
+expect.category: TRANSACTION
+expect.otp: none
+expect.txn: none
+expect.reminder: none
+
+### case: card statement with short due labels
+sender: VM-SAMPLC-S
+body: Your Credit Card XX5678 statement: Total due Rs.8,240.00, Min due Rs.412. Due date 02-12-2026.
+expect.category: TRANSACTION
+expect.otp: none
+expect.txn: none
+expect.reminder: BILL 2026-12-02 amount=8240.00

@@ -18,6 +18,9 @@ interface SenderRulesDao {
   @Query("SELECT * FROM sender_overrides")
   suspend fun overrides(): List<SenderOverride>
 
+  @Query("SELECT category FROM sender_overrides WHERE normalizedAddress = :key")
+  suspend fun categoryFor(key: String): String?
+
   @Query("SELECT * FROM blocked_senders ORDER BY createdAt DESC")
   fun blocked(): Flow<List<BlockedSender>>
 

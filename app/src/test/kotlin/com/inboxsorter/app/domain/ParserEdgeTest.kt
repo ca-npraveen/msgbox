@@ -7,6 +7,7 @@ import com.inboxsorter.app.domain.classify.SenderHeader
 import com.inboxsorter.app.domain.classify.SenderHeaderParser
 import com.inboxsorter.app.domain.finance.AmountParser
 import com.inboxsorter.app.domain.finance.TransactionParser
+import com.inboxsorter.app.domain.offers.OfferParser
 import com.inboxsorter.app.domain.reminders.DateTextParser
 import com.inboxsorter.app.domain.reminders.ReminderKind
 import com.inboxsorter.app.domain.reminders.TravelParser
@@ -64,5 +65,59 @@ class ParserEdgeTest {
     assertEquals(ReminderKind.FLIGHT, flight?.kind)
     assertEquals(LocalTime.of(19, 5), flight?.time)
     assertNull(TravelParser.parse("Booking ref: ABC123, 15-Dec-26", source))
+  }
+
+  @Test fun namesThePersonOrShopOnTheOtherSide() {
+    fun party(body: String) = TransactionParser.parse("AB-NAME-T", body)?.counterparty
+    assertEquals("DEMO EMPLOYER", party("Rs.25,000.00 credited to A/c XX1234 on 27-12-26 by NEFT from DEMO EMPLOYER. Avl bal Rs.37,550.00"))
+    assertEquals("CORNER STORE", party("A/C X1234 debited by 500.0 on date 02Nov26 trf to CORNER STORE Refno 6307"))
+    assertEquals("RAVI KUMAR", party("Acct XX123 debited for Rs 500 on 02-Nov-26; RAVI KUMAR credited. UPI:6307"))
+    assertEquals("CITY PHARMACY", party("Sent Rs.250 From Sample Bank A/C *1234 To CITY PHARMACY On 02/11/26"))
+    assertEquals("BOOK WORLD", party("INR 1,499 spent on Card XX4321 on 02-Nov-26 at BOOK WORLD. Avl Lmt: INR 85,000"))
+  }
+
+  @Test fun picksTheAmountNextToTheActionWhenSeveralArePresent() {
+    val parsed = TransactionParser.parse("AB-NAME-T", "Rs.500 debited from A/c XX1234. A charge of Rs.5 applies next month on your plan.")
+    assertEquals(50000L, parsed?.amountPaise)
+  }
+
+  @Test fun refundOfAFailedPaymentIsACredit() {
+    val parsed = TransactionParser.parse("AB-NAME-T", "Rs.500 refunded to A/c XX1234 for your failed UPI payment.")
+    assertEquals("CREDIT", parsed?.direction?.name)
+  }
+
+  @Test fun datesSupportLongNamesAndSingleDigits() {
+    val source = LocalDate.of(2026, 1, 1)
+    val cases = mapOf(
+      "15 December 2026" to LocalDate.of(2026, 12, 15), "5 Sept 26" to LocalDate.of(2026, 9, 5),
+      "5/1/26" to LocalDate.of(2026, 1, 5), "05-1-2026" to LocalDate.of(2026, 1, 5),
+      "2026-03-09" to LocalDate.of(2026, 3, 9), "December 15, 2026" to LocalDate.of(2026, 12, 15),
+      "3rd March 2026" to LocalDate.of(2026, 3, 3), "20 Dec 10:30" to LocalDate.of(2026, 12, 20),
+    )
+    cases.forEach { (text, expected) -> assertEquals(text, expected, DateTextParser.find(text, source)) }
+  }
+
+  @Test fun travelPrefersTheJourneyDateAndDepartureTime() {
+    val source = LocalDate.of(2026, 12, 1)
+    val flight = TravelParser.parse("Booked 01-12-26 09:00. PNR ABC123, 6E 205 travel on 15 Dec 26, arrives 21:00, departs 19:05", source)
+    assertEquals(LocalDate.of(2026, 12, 15), flight?.date)
+    assertEquals(LocalTime.of(19, 5), flight?.time)
+    assertNull(TravelParser.parse("Check PNR status for train on 15 Dec 26 at RS 500", source))
+  }
+
+  @Test fun offersNeedACodeOrADiscount() {
+    val source = LocalDate.of(2026, 12, 1)
+    val offer = OfferParser.parse("Flat 60% off on shoes! Use code SAVE60. Valid till 31 Dec 2026. T&C apply", source)
+    assertEquals("SAVE60", offer?.code)
+    assertEquals("Flat 60% off", offer?.headline)
+    assertEquals(LocalDate.of(2026, 12, 31), offer?.expires)
+    assertEquals("₹200 off", OfferParser.parse("Get ₹200 off today", source)?.headline)
+    assertNull(OfferParser.parse("Our new store is open. Use code to enter", source))
+  }
+
+  @Test fun otpIgnoresSafetyWarningsButKeepsRealCodes() {
+    assertNull(OtpExtractor.extract("Rs.750 debited. Ref 45678901. Do not share your OTP with anyone."))
+    assertEquals("123456", OtpExtractor.extract("Do not share OTP 123456 with anyone."))
+    assertEquals("482913", OtpExtractor.extract("482913 is your OTP. Never share it."))
   }
 }

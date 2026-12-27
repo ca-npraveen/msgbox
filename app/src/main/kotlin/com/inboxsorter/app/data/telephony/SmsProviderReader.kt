@@ -25,10 +25,28 @@ class SmsProviderReader(private val resolver: ContentResolver) {
   )
 
   suspend fun batches(after: Long, consume: suspend (List<ProviderSms>, Int) -> Unit) {
-    val selection = "${Sms._ID} > ?"
-    val args = arrayOf(after.toString())
+    queryMessages("${Sms._ID} > ?", after, "${Sms._ID} ASC").use {
+      val subscription = it.getColumnIndex("sub_id")
+      val batch = ArrayList<ProviderSms>(BATCH_SIZE)
+      while (it.moveToNext()) {
+        val message = it.toMessage(subscription) ?: continue
+        batch.add(message)
+        if (batch.size == BATCH_SIZE) {
+          consume(batch.toList(), it.count)
+          batch.clear()
+        }
+      }
+      if (batch.isNotEmpty()) consume(batch.toList(), it.count)
+    }
+  }
+
+  fun find(id: Long): ProviderSms? = queryMessages("${Sms._ID} = ?", id, null).use {
+    if (it.moveToFirst()) it.toMessage(it.getColumnIndex("sub_id")) else null
+  }
+
+  private fun queryMessages(selection: String, id: Long, order: String?): Cursor {
     fun query(projection: Array<String>) = resolver.query(
-      Sms.CONTENT_URI, projection, selection, args, "${Sms._ID} ASC",
+      Sms.CONTENT_URI, projection, selection, arrayOf(id.toString()), order,
     )
     val cursor = try {
       query(columns + "sub_id")
@@ -37,26 +55,16 @@ class SmsProviderReader(private val resolver: ContentResolver) {
     } catch (_: SQLiteException) {
       query(columns)
     }
-    checkNotNull(cursor) { "SMS provider unavailable" }
-    cursor.use {
-      val subscription = it.getColumnIndex("sub_id")
-      val batch = ArrayList<ProviderSms>(BATCH_SIZE)
-      while (it.moveToNext()) {
-        val id = it.longAt(0) ?: continue
-        batch.add(
-          ProviderSms(
-            id, it.longAt(1) ?: id, it.getString(2).orEmpty(), it.getString(3).orEmpty(),
-            it.longAt(4) ?: 0, it.longAt(5) ?: 0, it.longAt(6)?.toInt() ?: Sms.MESSAGE_TYPE_ALL,
-            it.longAt(7) == 1L, it.longAt(subscription)?.toInt()?.takeIf { value -> value >= 0 },
-          ),
-        )
-        if (batch.size == BATCH_SIZE) {
-          consume(batch.toList(), it.count)
-          batch.clear()
-        }
-      }
-      if (batch.isNotEmpty()) consume(batch.toList(), it.count)
-    }
+    return checkNotNull(cursor) { "SMS provider unavailable" }
+  }
+
+  private fun Cursor.toMessage(subscription: Int): ProviderSms? {
+    val id = longAt(0) ?: return null
+    return ProviderSms(
+      id, longAt(1) ?: id, getString(2).orEmpty(), getString(3).orEmpty(),
+      longAt(4) ?: 0, longAt(5) ?: 0, longAt(6)?.toInt() ?: Sms.MESSAGE_TYPE_ALL,
+      longAt(7) == 1L, longAt(subscription)?.toInt()?.takeIf { it >= 0 },
+    )
   }
 
   fun states(): Map<Long, ProviderState> {

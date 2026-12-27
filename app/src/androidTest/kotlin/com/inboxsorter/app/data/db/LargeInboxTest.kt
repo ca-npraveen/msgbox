@@ -43,7 +43,8 @@ class LargeInboxTest {
       assertEquals(key, messages.threads("", true, "", emptyList(), 100).first().single().normalizedAddress)
       database.senderRules().block(BlockedSender(key, 1))
       assertTrue(messages.threads("", true, "", emptyList(), 100).first().isEmpty())
-      assertTrue(messages.conversation(key, 100).first().isEmpty())
+      // Blocked senders leave the inbox, but their messages stay readable from the Blocked list.
+      assertEquals(10, messages.conversation(key, 100).first().size)
     } finally {
       database.close()
     }

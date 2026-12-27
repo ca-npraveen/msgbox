@@ -8,11 +8,11 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Telephony.Sms
-import android.telephony.PhoneNumberUtils
 import android.telephony.SmsManager
 import android.telephony.SubscriptionManager
 import com.inboxsorter.app.data.db.SendStatus
 import com.inboxsorter.app.data.db.SendStatusDao
+import com.inboxsorter.app.domain.compose.RecipientNormalizer
 import com.inboxsorter.app.receivers.SmsStatusReceiver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -41,17 +41,30 @@ class SmsSender(
     }
   }
 
+  /** The SIM that last carried this chat, then the phone's default SMS SIM, then the first one. */
+  suspend fun preferredSim(sims: List<SmsSim>, lastUsed: Int?): Int? {
+    val default = SubscriptionManager.getDefaultSmsSubscriptionId()
+    return listOf(lastUsed, default).firstOrNull { id -> sims.any { it.id == id } } ?: sims.firstOrNull()?.id
+  }
+
+  /** Sends the text again, then removes the failed copy. In that order, so the text is never lost. */
+  suspend fun retry(id: Long, recipient: String, body: String, subscription: Int?) {
+    send(recipient, body, subscription)
+    writer.delete(listOf(id))
+  }
+
   suspend fun send(recipient: String, body: String, subscription: Int?) = withContext(Dispatchers.IO) {
     check(role.held() && context.checkSelfPermission(Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED) {
-      "Set Inbox Sorter as the default SMS app to send"
+      "Set MsgBox as the default SMS app to send"
     }
-    require(PhoneNumberUtils.isGlobalPhoneNumber(recipient.trim()) && body.isNotBlank()) { "Enter a valid number and message" }
+    val number = requireNotNull(RecipientNormalizer.normalize(recipient)) { "Enter a valid number" }
+    require(body.isNotBlank()) { "Enter a message" }
     val id = subscription ?: SubscriptionManager.getDefaultSmsSubscriptionId()
     val manager = manager(id)
     val parts = manager.divideMessage(body)
     require(parts.isNotEmpty()) { "Enter a message" }
     val messageId = checkNotNull(writer.insert(
-      ProviderSms(0, 0, recipient.trim(), body, System.currentTimeMillis(), 0, Sms.MESSAGE_TYPE_OUTBOX, true,
+      ProviderSms(0, 0, number, body, System.currentTimeMillis(), 0, Sms.MESSAGE_TYPE_OUTBOX, true,
         id.takeIf { it >= 0 }),
     )) { "Couldn’t save the outgoing SMS" }
 
@@ -59,7 +72,7 @@ class SmsSender(
       status.put(SendStatus(messageId, parts.size))
       val sent = ArrayList(parts.indices.map { pending(messageId, it, "sent") })
       val delivered = ArrayList(parts.indices.map { pending(messageId, it, "delivered") })
-      manager.sendMultipartTextMessage(recipient.trim(), null, parts, sent, delivered)
+      manager.sendMultipartTextMessage(number, null, parts, sent, delivered)
     } catch (error: RuntimeException) {
       status.put(SendStatus(messageId, parts.size, failed = true))
       writer.updateType(messageId, Sms.MESSAGE_TYPE_FAILED)

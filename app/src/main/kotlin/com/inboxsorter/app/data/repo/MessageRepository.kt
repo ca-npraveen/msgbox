@@ -18,6 +18,8 @@ import com.inboxsorter.app.data.db.SenderOverride
 import com.inboxsorter.app.data.db.MessageEntity
 import com.inboxsorter.app.data.telephony.ProviderSms
 import com.inboxsorter.app.data.telephony.SmsProviderReader
+import com.inboxsorter.app.data.telephony.SmsProviderWriter
+import com.inboxsorter.app.data.telephony.SmsRole
 import com.inboxsorter.app.domain.classify.MessageClassifier
 import com.inboxsorter.app.domain.classify.Category
 import com.inboxsorter.app.domain.classify.SenderHeaderParser
@@ -33,6 +35,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import java.io.IOException
 
 data class SyncStatus(val imported: Int = 0, val total: Int = 0, val active: Boolean = false, val failed: Boolean = false)
 
@@ -42,12 +45,19 @@ class MessageRepository(
   private val settings: SettingsRepository,
   private val finance: FinanceRepository,
   private val reminders: ReminderRepository,
+  private val role: SmsRole,
+  private val writer: SmsProviderWriter,
   scope: CoroutineScope,
 ) {
   private val dao = database.messages()
   private val senderRules = database.senderRules()
   private val reader = SmsProviderReader(context.contentResolver)
   private val mutex = Mutex()
+  private var observingProvider = false
+  private var lastCompletedSyncId = 0L
+  private val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+    override fun onChange(selfChange: Boolean) { refresh() }
+  }
   private val refreshes = Channel<Unit>(Channel.CONFLATED)
   private val status = MutableStateFlow(SyncStatus())
   val syncStatus = status.asStateFlow()
@@ -59,11 +69,6 @@ class MessageRepository(
   }
 
   init {
-    context.contentResolver.registerContentObserver(
-      Sms.CONTENT_URI, true, object : ContentObserver(Handler(Looper.getMainLooper())) {
-        override fun onChange(selfChange: Boolean) { refresh() }
-      },
-    )
     scope.launch {
       for (request in refreshes) {
         delay(150)
@@ -82,6 +87,20 @@ class MessageRepository(
   suspend fun find(id: Long) = dao.find(listOf(id)).firstOrNull()
   suspend fun starConversation(key: String, starred: Boolean) = dao.starConversation(key, starred)
   suspend fun starMessage(id: Long, starred: Boolean) = dao.starMessage(id, starred)
+  suspend fun latestUnread(key: String) = dao.latestUnread(key, 6)
+  suspend fun lastSim(key: String) = dao.lastSim(key)
+
+  /** Marking unread flags only the newest incoming SMS, so the badge shows 1. */
+  suspend fun markConversation(key: String, read: Boolean) {
+    val ids = if (read) dao.unreadIds(key) else listOfNotNull(dao.latestIncomingId(key))
+    if (ids.isNotEmpty()) writer.markRead(ids, read)
+  }
+
+  suspend fun markAllRead() {
+    val ids = dao.allUnreadIds()
+    if (ids.isNotEmpty()) writer.markRead(ids, true)
+  }
+
   suspend fun isBlocked(key: String) = senderRules.isBlocked(key)
   suspend fun block(key: String) = senderRules.block(BlockedSender(key, System.currentTimeMillis()))
   suspend fun unblock(key: String) = senderRules.unblock(key)
@@ -107,29 +126,51 @@ class MessageRepository(
 
   fun label(address: String): String = labels[SenderHeaderParser.parse(address).normalized] ?: address
 
+  suspend fun indexIncoming(id: Long): MessageEntity? = withContext(Dispatchers.IO) {
+    val sms = reader.find(id) ?: return@withContext null
+    val indexed = database.withTransaction {
+      val key = senderKey(sms)
+      val override = senderRules.categoryFor(key)?.let(Category::valueOf)
+      val overrides = if (override == null) emptyMap() else mapOf(key to override)
+      indexMessages(listOf(sms), overrides)
+    }
+    reminders.index(indexed, labels)
+    indexed.single()
+  }
+
   suspend fun sync(force: Boolean = false) = withContext(Dispatchers.IO) {
+    // Google Play allows SMS access only while this is the default SMS app.
+    if (!role.held()) return@withContext
     if (context.checkSelfPermission(Manifest.permission.READ_SMS) != PackageManager.PERMISSION_GRANTED) return@withContext
     mutex.withLock {
       status.value = SyncStatus(active = true)
       try {
-        var after = if (force || dao.needsReparse(MessageClassifier.parserVersion)) 0L else settings.lastSyncedId()
+        if (!observingProvider) {
+          try {
+            context.contentResolver.registerContentObserver(Sms.CONTENT_URI, true, observer)
+            observingProvider = true
+          } catch (_: SecurityException) {
+            // An explicit refresh can still read SMS if the provider denies observation.
+          }
+        }
+        var after = if (force || dao.needsReparse(MessageClassifier.parserVersion)) 0L else {
+          try {
+            settings.lastSyncedId()
+          } catch (_: IOException) {
+            lastCompletedSyncId
+          }
+        }
         val overrides = senderRules.overrides().associate { it.normalizedAddress to Category.valueOf(it.category) }
         var count = 0
         reader.batches(after) { batch, total ->
-          val indexed = database.withTransaction {
-            val previous = dao.find(batch.map { it.id }).associateBy { it.providerId }
-            val indexed = batch.map { index(it, previous[it.id], overrides) }
-            dao.upsert(indexed)
-            finance.index(indexed, labels)
-            indexed
-          }
+          val indexed = database.withTransaction { indexMessages(batch, overrides) }
           reminders.index(indexed, labels)
           after = maxOf(after, batch.last().id)
           count += batch.size
           status.value = SyncStatus(count, total, active = true)
         }
-        val states = reader.states()
         database.withTransaction {
+          val states = reader.states()
           val indexed = dao.states()
           indexed.asSequence().map { it.providerId }.filterNot(states::containsKey)
             .chunked(SmsProviderReader.BATCH_SIZE).forEach { dao.delete(it) }
@@ -140,7 +181,12 @@ class MessageRepository(
             }
           }
         }
-        settings.saveLastSyncedId(after)
+        lastCompletedSyncId = after
+        try {
+          settings.saveLastSyncedId(after)
+        } catch (_: IOException) {
+          // Keep the checkpoint for this process when preferences cannot be written.
+        }
         status.value = SyncStatus()
       } catch (_: SecurityException) {
         status.value = SyncStatus(failed = true)
@@ -148,15 +194,27 @@ class MessageRepository(
         status.value = SyncStatus(failed = true)
       } catch (_: IllegalStateException) {
         status.value = SyncStatus(failed = true)
+      } catch (_: IllegalArgumentException) {
+        status.value = SyncStatus(failed = true)
       } finally {
         if (status.value.active) status.value = SyncStatus()
       }
     }
   }
 
+  private suspend fun indexMessages(batch: List<ProviderSms>, overrides: Map<String, Category>): List<MessageEntity> {
+    val previous = dao.find(batch.map { it.id }).associateBy { it.providerId }
+    val indexed = batch.map { index(it, previous[it.id], overrides) }
+    dao.upsert(indexed)
+    finance.index(indexed, labels)
+    return indexed
+  }
+
+  private fun senderKey(sms: ProviderSms) =
+    SenderHeaderParser.parse(sms.address).normalized.ifBlank { "unknown:${sms.threadId}" }
+
   private fun index(sms: ProviderSms, previous: MessageEntity?, overrides: Map<String, Category>): MessageEntity {
-    val sender = SenderHeaderParser.parse(sms.address)
-    val key = sender.normalized.ifBlank { "unknown:${sms.threadId}" }
+    val key = senderKey(sms)
     val parsed = MessageClassifier.classify(sms.address, sms.body, overrides[key])
     return MessageEntity(
       sms.id, sms.threadId, sms.address, key, sms.body, sms.date, sms.type, sms.read,

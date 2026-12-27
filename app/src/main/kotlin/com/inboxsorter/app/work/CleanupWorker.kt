@@ -7,6 +7,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.inboxsorter.app.App
+import com.inboxsorter.app.data.repo.Retention
 import java.util.concurrent.TimeUnit
 
 class CleanupWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
@@ -15,15 +16,17 @@ class CleanupWorker(context: Context, parameters: WorkerParameters) : CoroutineW
     if (!container.role.held()) return Result.success()
 
     val settings = container.settings.current()
-    if (settings.otpDays == 0 && settings.promotionDays == 0) return Result.success()
+    if (!settings.cleans) return Result.success()
     val now = System.currentTimeMillis()
-    val otpCutoff = settings.otpDays.takeIf { it > 0 }?.let { now - TimeUnit.DAYS.toMillis(it.toLong()) }
-    val promotionCutoff = settings.promotionDays.takeIf { it > 0 }?.let { now - TimeUnit.DAYS.toMillis(it.toLong()) }
+    fun cutoff(kind: Retention) = settings.retention.getValue(kind).takeIf { it > 0 }
+      ?.let { now - TimeUnit.DAYS.toMillis(it.toLong()) }
     return try {
       container.messages.sync()
       if (container.messages.syncStatus.value.failed) return Result.retry()
-      val eligible = container.database.messages().cleanupCandidates(otpCutoff, promotionCutoff)
-      if (container.settings.current().let { it.otpDays to it.promotionDays } == (settings.otpDays to settings.promotionDays)) {
+      val eligible = container.database.messages().cleanupCandidates(
+        cutoff(Retention.OTP), cutoff(Retention.PROMOTIONS), cutoff(Retention.BLOCKED),
+      )
+      if (eligible.isNotEmpty() && container.settings.current().retention == settings.retention) {
         container.writer.delete(eligible)
         container.messages.refresh()
       }

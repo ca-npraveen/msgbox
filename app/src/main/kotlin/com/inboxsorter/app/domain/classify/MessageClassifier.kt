@@ -5,7 +5,7 @@ enum class Category { PERSONAL, TRANSACTION, PROMOTION }
 data class Classification(val category: Category, val otpCode: String?)
 
 object MessageClassifier {
-  const val parserVersion = 3
+  const val parserVersion = 5
   private val transactionSignals = signals(
     "debited", "credited", "a/c", "acct", "upi", "txn", "otp", "balance", "avl bal",
     "due", "pnr", "booked", "order", "delivered", "shipped", "refund", "emi", "bill",
@@ -19,7 +19,6 @@ object MessageClassifier {
     val otp = OtpExtractor.extract(body)
     val sender = SenderHeaderParser.parse(address)
     val category = override ?: when {
-      otp != null -> Category.TRANSACTION
       sender is SenderHeader.PhoneNumber -> Category.PERSONAL
       sender is SenderHeader.Alphanumeric && sender.suffix == "P" -> Category.PROMOTION
       sender is SenderHeader.Alphanumeric && sender.suffix != null -> Category.TRANSACTION

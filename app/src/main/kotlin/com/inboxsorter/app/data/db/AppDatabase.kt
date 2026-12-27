@@ -4,14 +4,37 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.inboxsorter.app.domain.reminders.AutoReminderAge
+import java.time.Instant
 
-@Database(entities = [MessageEntity::class, SendStatus::class, SenderOverride::class, BlockedSender::class, TransactionEntity::class, ReminderEntity::class], version = 6)
+@Database(entities = [MessageEntity::class, SendStatus::class, SenderOverride::class, BlockedSender::class, TransactionEntity::class, ReminderEntity::class, ScheduledSms::class], version = 8)
 abstract class AppDatabase : RoomDatabase() {
   abstract fun messages(): MessageDao
   abstract fun sendStatus(): SendStatusDao
   abstract fun senderRules(): SenderRulesDao
   abstract fun transactions(): TransactionDao
   abstract fun reminders(): ReminderDao
+  abstract fun scheduled(): ScheduledSmsDao
+}
+
+val migrate7To8 = object : Migration(7, 8) {
+  override fun migrate(db: SupportSQLiteDatabase) {
+    db.execSQL("""
+      CREATE TABLE scheduled_sms (
+        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, recipients TEXT NOT NULL, body TEXT NOT NULL,
+        subId INTEGER, sendAtMillis INTEGER NOT NULL, status TEXT NOT NULL
+      )
+    """.trimIndent())
+  }
+}
+
+val migrate6To7 = object : Migration(6, 7) {
+  override fun migrate(db: SupportSQLiteDatabase) {
+    db.execSQL(
+      "UPDATE reminders SET status = 'DISMISSED' WHERE type IN ('BILL', 'TRAIN', 'FLIGHT') AND dueAtMillis < ?",
+      arrayOf<Any>(AutoReminderAge.cutoffMillis(Instant.now())),
+    )
+  }
 }
 
 val migrate5To6 = object : Migration(5, 6) {

@@ -1,6 +1,7 @@
 package com.inboxsorter.app
 
 import android.app.Application
+import com.inboxsorter.app.work.BackupWorker
 import com.inboxsorter.app.work.CleanupWorker
 import kotlinx.coroutines.launch
 
@@ -14,7 +15,9 @@ class App : Application() {
     container.notifier.setup()
     container.scope.launch {
       val settings = container.settings.current()
-      CleanupWorker.schedule(this@App, settings.otpDays > 0 || settings.promotionDays > 0)
+      CleanupWorker.schedule(this@App, settings.cleans)
+      BackupWorker.schedule(this@App, settings.backupFolder != null && settings.backupEveryDays > 0)
+      container.scheduled.rearm()
     }
   }
 }

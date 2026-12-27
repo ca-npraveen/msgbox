@@ -1,6 +1,3 @@
 <resources>
-    <string name="app_name">Inbox Sorter</string>
-    <string name="tab_messages">Messages</string>
-    <string name="tab_reminders">Reminders</string>
-    <string name="tab_finance">Finance</string>
+    <string name="app_name">MsgBox</string>
 </resources>

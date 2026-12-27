@@ -1,46 +1,26 @@
 package com.inboxsorter.app.ui.nav
 
-import android.net.Uri
 import android.content.Intent
+import android.net.Uri
 import android.view.WindowManager
 import androidx.activity.compose.LocalActivity
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.foundation.layout.padding
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Chat
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.Message
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
-import androidx.compose.material.icons.outlined.Event
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material.icons.outlined.Event
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -51,71 +31,89 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import com.inboxsorter.app.R
 import com.inboxsorter.app.App
+import com.inboxsorter.app.AppContainer
 import com.inboxsorter.app.ComposeActivity
 import com.inboxsorter.app.ui.conversation.ConversationScreen
 import com.inboxsorter.app.ui.conversation.ConversationViewModel
+import com.inboxsorter.app.ui.finance.*
 import com.inboxsorter.app.ui.inbox.InboxScreen
 import com.inboxsorter.app.ui.inbox.InboxViewModel
+import com.inboxsorter.app.ui.offers.OffersScreen
+import com.inboxsorter.app.ui.onboarding.WelcomeScreen
+import com.inboxsorter.app.ui.onboarding.missingPermissions
 import com.inboxsorter.app.ui.onboarding.rememberSmsRole
-import com.inboxsorter.app.ui.settings.SettingsScreen
-import com.inboxsorter.app.ui.finance.AccountScreen
-import com.inboxsorter.app.ui.finance.AccountViewModel
-import com.inboxsorter.app.ui.finance.FinanceScreen
-import com.inboxsorter.app.ui.finance.FinanceViewModel
-import com.inboxsorter.app.ui.finance.rememberFinanceAuthentication
 import com.inboxsorter.app.ui.reminders.ReminderViewModel
 import com.inboxsorter.app.ui.reminders.RemindersScreen
+import com.inboxsorter.app.ui.scheduled.ScheduledScreen
+import com.inboxsorter.app.ui.settings.AboutScreen
+import com.inboxsorter.app.ui.settings.BlockedScreen
+import com.inboxsorter.app.ui.settings.SettingsScreen
+import com.inboxsorter.app.ui.theme.ScreenBar
+import java.io.IOException
 import kotlinx.coroutines.launch
 
-private enum class InboxTab(val route: String, val label: Int, val icon: ImageVector) {
-  Messages("messages", R.string.tab_messages, Icons.AutoMirrored.Outlined.Chat),
-  Reminders("reminders", R.string.tab_reminders, Icons.Outlined.Event),
-  Finance("finance", R.string.tab_finance, Icons.Outlined.AccountBalanceWallet),
+private enum class InboxTab(val route: String, val label: String, val icon: ImageVector) {
+  Messages("messages", "Messages", Icons.AutoMirrored.Outlined.Message),
+  Reminders("reminders", "Reminders", Icons.Outlined.Event),
+  Finance("finance", "Finance", Icons.Outlined.AccountBalanceWallet),
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun InboxNavigation(openedAddress: String? = null, onAddressConsumed: () -> Unit = {}) {
+  val container = (LocalContext.current.applicationContext as App).container
+  Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    // Google Play allows SMS access only while MsgBox is the default SMS app, so nothing is shown before that.
+    if (rememberSmsRole(container)) MainScreens(container, openedAddress, onAddressConsumed)
+    else Box(Modifier.safeDrawingPadding()) { WelcomeScreen(container) }
+  }
+}
+
+@Composable
+private fun MainScreens(container: AppContainer, openedAddress: String?, onAddressConsumed: () -> Unit) {
   val context = LocalContext.current
   val window = LocalActivity.current?.window
-  val container = (context.applicationContext as App).container
-  val defaultSms = rememberSmsRole(container)
   val inbox: InboxViewModel = viewModel { InboxViewModel(container) }
   val navController = rememberNavController()
   val backStackEntry by navController.currentBackStackEntryAsState()
-  var searchOpen by rememberSaveable { mutableStateOf(false) }
-  var menuOpen by rememberSaveable { mutableStateOf(false) }
-  val address = backStackEntry?.arguments?.getString("address")
-  val settings = backStackEntry?.destination?.route == "settings"
-  val account = backStackEntry?.arguments?.getString("account")
-  val detail = address != null || account != null || settings
-  val selectedTab = InboxTab.entries.firstOrNull { it.route == backStackEntry?.destination?.route }
-    ?: InboxTab.Messages
+  val route = backStackEntry?.destination?.route ?: InboxTab.Messages.route
+  val onTab = InboxTab.entries.any { it.route == route }
+  val selection by inbox.selected.collectAsStateWithLifecycle()
   val preferences by container.settings.config.collectAsStateWithLifecycle(initialValue = null)
-  val financeVisible = account != null || !detail && selectedTab == InboxTab.Finance
+  val scope = rememberCoroutineScope()
+  var askedPermissions by rememberSaveable { mutableStateOf(false) }
+  val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { inbox.refresh() }
+  LaunchedEffect(Unit) {
+    val missing = missingPermissions(context)
+    if (!askedPermissions && missing.isNotEmpty()) permissions.launch(missing)
+    askedPermissions = true
+  }
+
+  val financeVisible = route == "finance" || route == "finance/{account}"
   var financeUnlocked by remember { mutableStateOf(false) }
   var authenticationFailed by remember { mutableStateOf(false) }
   var financePromptPending by rememberSaveable { mutableStateOf(false) }
   var pendingLockChange by rememberSaveable { mutableStateOf<Boolean?>(null) }
-  var lockChangeFailed by remember { mutableStateOf(false) }
-  val scope = rememberCoroutineScope()
+  var lockChangeError by remember { mutableStateOf<String?>(null) }
   val authenticate = rememberFinanceAuthentication { success ->
     financePromptPending = false
     val desiredLock = pendingLockChange
     pendingLockChange = null
     if (desiredLock != null) {
-      lockChangeFailed = !success
-      if (success) scope.launch { container.settings.setFinanceLock(desiredLock) }
+      if (success) scope.launch {
+        try {
+          container.settings.setFinanceLock(desiredLock)
+        } catch (_: IOException) {
+          lockChangeError = "Couldn’t save the Finance lock setting."
+        }
+      } else lockChangeError = "Authentication did not complete. Set up a screen lock or biometrics and try again."
     } else if (financeVisible) {
       financeUnlocked = success
       authenticationFailed = !success
     }
   }
-  LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
-    financeUnlocked = false
-  }
+  LifecycleEventEffect(Lifecycle.Event.ON_STOP) { financeUnlocked = false }
+  LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { inbox.refresh() }
   LaunchedEffect(financeVisible) {
     if (!financeVisible) {
       financeUnlocked = false
@@ -135,123 +133,101 @@ fun InboxNavigation(openedAddress: String? = null, onAddressConsumed: () -> Unit
       authenticate()
     }
   }
+  val changeFinanceLock: (Boolean) -> Unit = { enabled ->
+    if (!financePromptPending) {
+      pendingLockChange = enabled
+      financePromptPending = true
+      lockChangeError = null
+      authenticate()
+    }
+  }
+  fun openTab(tab: InboxTab) {
+    navController.navigate(tab.route) {
+      popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+      launchSingleTop = true
+      restoreState = true
+    }
+  }
+  fun open(screen: String) { navController.navigate(screen) { launchSingleTop = true } }
+  fun conversation(address: String) = open("conversation/${Uri.encode(address)}")
+  val back: () -> Unit = { navController.popBackStack() }
   LaunchedEffect(openedAddress) {
     if (!openedAddress.isNullOrBlank()) {
-      navController.navigate("conversation/${Uri.encode(openedAddress)}") { launchSingleTop = true }
+      // A chat opened from a notification replaces the one on screen instead of stacking on it.
+      navController.popBackStack(InboxTab.Messages.route, inclusive = false)
+      conversation(openedAddress)
       onAddressConsumed()
     }
   }
+
   Scaffold(
+    containerColor = MaterialTheme.colorScheme.background,
+    contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
     floatingActionButton = {
-      if (defaultSms && !detail && selectedTab == InboxTab.Messages) {
-        FloatingActionButton(onClick = { context.startActivity(Intent(context, ComposeActivity::class.java)) }) {
-          Icon(Icons.Outlined.Edit, "Compose message")
-        }
-      }
-    },
-    topBar = {
-      TopAppBar(
-        title = { Text(address ?: if (settings) "Settings" else if (account != null) "Account activity" else stringResource(selectedTab.label)) },
-        navigationIcon = {
-          if (detail) IconButton(onClick = { navController.popBackStack() }) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
-          }
-        },
-        actions = {
-          if (!detail && selectedTab == InboxTab.Messages) IconButton(onClick = {
-            searchOpen = !searchOpen
-            if (!searchOpen) inbox.search.value = ""
-          }) {
-            Icon(if (searchOpen) Icons.Outlined.Close else Icons.Outlined.Search, if (searchOpen) "Close search" else "Search")
-          }
-          if (!detail) {
-            IconButton(onClick = { menuOpen = true }) { Icon(Icons.Outlined.MoreVert, "More options") }
-            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-              DropdownMenuItem(text = { Text("Settings") }, onClick = {
-                menuOpen = false
-                navController.navigate("settings")
-              })
-            }
-          }
-        },
-      )
+      if (route == InboxTab.Messages.route && selection.isEmpty()) FloatingActionButton(
+        onClick = { context.startActivity(Intent(context, ComposeActivity::class.java)) },
+        containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary,
+      ) { Icon(Icons.Outlined.Edit, "New message") }
     },
     bottomBar = {
-      if (!detail) NavigationBar {
+      if (onTab) NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
         InboxTab.entries.forEach { tab ->
-          NavigationBarItem(
-            selected = selectedTab == tab,
-            onClick = {
-              if (selectedTab != tab) {
-                navController.navigate(tab.route) {
-                  popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                  launchSingleTop = true
-                  restoreState = true
-                }
-              }
-            },
-            icon = { Icon(tab.icon, contentDescription = null) },
-            label = { Text(stringResource(tab.label)) },
-          )
+          NavigationBarItem(route == tab.route, onClick = { if (route != tab.route) openTab(tab) },
+            icon = { Icon(tab.icon, null) }, label = { Text(tab.label) })
         }
       }
     },
-  ) { contentPadding ->
-    NavHost(
-      navController = navController,
-      startDestination = InboxTab.Messages.route,
-      modifier = Modifier.padding(contentPadding),
-    ) {
-      InboxTab.entries.forEach { tab ->
-        composable(tab.route) {
-          when (tab) {
-            InboxTab.Messages -> InboxScreen(inbox, {
-              navController.navigate("conversation/${Uri.encode(it)}")
-            }, searchOpen, container, defaultSms)
-            InboxTab.Finance -> {
-              if (financeAllowed) {
-                val finance: FinanceViewModel = viewModel { FinanceViewModel(container.finance) }
-                FinanceScreen(finance) { navController.navigate("finance/${Uri.encode(it)}") }
-              } else if (preferences != null) FinanceLocked(requestFinance, authenticationFailed)
-            }
-            InboxTab.Reminders -> {
-              val reminders: ReminderViewModel = viewModel { ReminderViewModel(container.reminders) }
-              RemindersScreen(reminders) { navController.navigate("conversation/${Uri.encode(it)}") }
-            }
-          }
-        }
+  ) { padding ->
+    val bottom = if (onTab) Modifier else Modifier.navigationBarsPadding()
+    NavHost(navController, InboxTab.Messages.route, Modifier.padding(padding).consumeWindowInsets(padding).then(bottom)) {
+      composable(InboxTab.Messages.route) {
+        InboxScreen(inbox, ::conversation, { open("offers") }, { open("scheduled") }, { open("blocked") }, { open("settings") })
       }
-      composable("conversation/{address}") { entry ->
-        val key = entry.arguments?.getString("address") ?: return@composable
-        val conversation: ConversationViewModel = viewModel { ConversationViewModel(key, container) }
-        ConversationScreen(conversation, container, defaultSms)
+      composable(InboxTab.Reminders.route) {
+        val reminders: ReminderViewModel = viewModel { ReminderViewModel(container.reminders) }
+        RemindersScreen(reminders, ::conversation)
       }
-      composable("settings") {
-        SettingsScreen(container, lockChangeFailed) { enabled ->
-          if (!financePromptPending) {
-            pendingLockChange = enabled
-            financePromptPending = true
-            lockChangeFailed = false
-            authenticate()
-          }
+      composable(InboxTab.Finance.route) {
+        Column {
+          ScreenBar("Finance")
+          if (financeAllowed) {
+            val finance: FinanceViewModel = viewModel { FinanceViewModel(container.finance) }
+            FinanceScreen(finance) { open("finance/${Uri.encode(it)}") }
+          } else if (preferences != null) FinanceLocked(requestFinance, authenticationFailed)
         }
       }
       composable("finance/{account}") { entry ->
         val key = entry.arguments?.getString("account") ?: return@composable
-        if (financeAllowed) {
-          val activity: AccountViewModel = viewModel { AccountViewModel(key, container.finance) }
-          AccountScreen(activity)
-        } else if (preferences != null) FinanceLocked(requestFinance, authenticationFailed)
+        Column {
+          ScreenBar("Account activity", back)
+          if (financeAllowed) {
+            val account: AccountViewModel = viewModel { AccountViewModel(key, container.finance) }
+            AccountScreen(account, ::conversation)
+          } else if (preferences != null) FinanceLocked(requestFinance, authenticationFailed)
+        }
       }
+      composable("conversation/{address}") { entry ->
+        val key = entry.arguments?.getString("address") ?: return@composable
+        val model: ConversationViewModel = viewModel { ConversationViewModel(key, container) }
+        ConversationScreen(model, container, back) { open("scheduled") }
+      }
+      composable("offers") { OffersScreen(container.offers, back, ::conversation) }
+      composable("scheduled") { ScheduledScreen(container, back) }
+      composable("blocked") { BlockedScreen(container, back, ::conversation) }
+      composable("settings") {
+        SettingsScreen(container, lockChangeError, back, { open("blocked") }, { open("about") }, changeFinanceLock)
+      }
+      composable("about") { AboutScreen(back) }
     }
   }
 }
 
 @Composable
 private fun FinanceLocked(authenticate: () -> Unit, failed: Boolean) {
-  Column(Modifier.padding(16.dp)) {
-    Text("Finance is locked")
+  Column(Modifier.fillMaxSize().padding(40.dp), horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically)) {
+    Icon(Icons.Outlined.Lock, null, Modifier.size(44.dp), tint = MaterialTheme.colorScheme.outline)
     Button(onClick = authenticate) { Text("Unlock Finance") }
-    if (failed) Text("Authentication did not complete. Try again with your device screen lock or biometrics.")
+    if (failed) Text("That didn’t unlock. Try again with your screen lock or fingerprint.", textAlign = TextAlign.Center)
   }
 }

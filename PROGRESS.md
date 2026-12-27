@@ -60,3 +60,37 @@
 - The final APK passed assembly, all 16 JVM tests, and all 3 emulator instrumentation tests. Lint reported 0 errors, 20 warnings, and 1 hint. The final merged manifest has no INTERNET permission.
 - On the disposable emulator, verified default-role SMS receipt, SMS compose links, sender category overrides, Finance balance and spend, a two-minute reminder, and JSON export/restore without duplicate SMS. After clearing app data, restoring the JSON also recovered the saved reminder.
 - Physical-phone checks remain for carrier send and delivery status, dual-SIM selection, OTP notification Copy, Finance authentication, scrolling, and the user's bank SMS formats.
+
+## 2026-12-07 — Phase 9 partially complete
+
+- The fixture check found nine cases. Implemented the allowed fixes in 9.1–9.3 and 9.6–9.7. The new Personal OTP regression brings the total to ten. Sections 9.4 and 9.5 await at least 20 anonymized real SMS examples.
+- Room migration 6 to 7 dismisses automatic reminders more than 24 hours overdue and preserves custom reminders. The importer and backup restore also apply the age limit. The composer, SMS links, and quick replies normalize formatted numbers.
+- Incoming MMS produces a generic notice. Incoming SMS retries a failed insert once, indexes the inserted row directly, and uses a private high-priority fallback notification if the message cannot be stored or indexed. OTP extraction is independent of the sender category.
+- The debug build, 24 JVM tests, lint with zero errors, and four API 35 emulator tests passed. Emulator smoke checks confirmed a personal sender's OTP SMS appeared in Personal and still generated an OTP notification. An encoded link displayed the normalized first recipient and a multiple-recipient warning.
+- Verify carrier MMS and formatted-number SMS sends on a phone. The failure-notification retry branches were tested at the unit level. Phase 9 remains open for the fixture-backed parser work and the user's test-and-commit checkpoint.
+
+## 2026-12-07 — Emulator crash fixes and msgbox rename
+
+- Reproduced the backup picker crash on Android 15. Biometric pulled in Fragment 1.2.5, which rejected Activity Result request codes. Constrained the existing transitive dependency to Fragment 1.5.4 and added an activity-result launch regression test.
+- Reproduced an opening crash by damaging the disposable emulator's DataStore file. SMS synchronization now uses an in-memory checkpoint if preferences cannot be read or written. Rechecked startup, SMS receipt, Finance locking, and byte-for-byte preservation of the damaged file.
+- Renamed the Android app and its backup filename prefix to msgbox. The Android package remains `com.inboxsorter.app`. Verified installation in place, preservation of a starred conversation and reminder across a Room 6-to-7 upgrade, and the renamed app in Android's default SMS chooser.
+- Emulator feature checks covered incoming SMS, OTP Copy, multipart send with Delivered status, inbox filters and search, stars, read status, blocking and unblocking, confirmed deletion, Finance totals and PIN unlock, bill and timed reminders, retention confirmation, and file-picker export and duplicate-safe restore.
+- The signed debug APK passed assembly, 24 JVM tests, 5 emulator tests, and lint with 0 errors. The user's phone startup, physical dual SIM, and carrier MMS delivery still need device verification.
+
+## 2026-12-07 — MsgBox visual redesign
+
+- Updated the launcher icon, welcome screen, Home, Inbox, conversation, and Settings and Automation from the supplied images. Home category counts and Inbox unread badges come from indexed SMS. Work shows non-OTP service messages without a parsed banking transaction. Banking shows messages with parsed transactions.
+- Linked the redesigned screens to existing SMS, notification, Finance, reminder, blocked-sender, and backup actions. Verified first-run onboarding, populated Home and Inbox, SMS delivery from a conversation, and both Settings tabs on Android 15.
+- The signed debug APK passed assembly, 24 JVM tests, and lint with 0 errors. All five Android 15 instrumentation tests passed during redesign verification. Physical-phone startup still needs a check.
+
+## 2026-12-27 — MsgBox 1.0.0: simpler UI, SMS Organizer parity, open source
+
+- Compared the app with Microsoft SMS Organizer in `docs/PARITY_AUDIT.md` and closed the gaps except MMS. This replaces the 7 December dashboard design.
+- Screens: three tabs (Messages, Reminders, Finance) and one menu. The app stays on the welcome screen until it is the default SMS app.
+- Added scheduled SMS, several recipients, contact suggestions, retry, multi-select, configurable swipes, a readable Blocked list, offers, signature, automatic local backup, and Reply / Mark as read / Copy and delete in notifications. Reminders now cover buses, movies and bookings.
+- Room 7 to 8 adds `scheduled_sms`. Updating over the 7 December APK kept its messages.
+- Pressed every button on an Android 15 emulator, on the shrunk release build. This found and fixed: deleting or blocking a chat from the list did nothing; a swiped row stayed hidden; a new contact's name did not appear until restart; and the first automatic backup waited a day.
+- Results: `assembleDebug testDebugUnitTest lintDebug assembleRelease bundleRelease` BUILD SUCCESSFUL, 50 unit tests, lint 0 errors and 24 warnings. 6 on-device tests pass.
+- Release build uses R8 and is 4.8 MB. It has no INTERNET permission.
+- Added GPL-3.0 licence, README, privacy policy, Play Store guide and phone checklist.
+- Left: MMS, real-phone checks in `docs/TESTING.md`, and parser cases from real anonymised SMS. The new parser cases are invented.

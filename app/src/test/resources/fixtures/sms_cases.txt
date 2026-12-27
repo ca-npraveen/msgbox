@@ -11,6 +11,14 @@ expect.otp: none
 expect.txn: none
 expect.reminder: none
 
+### case: personal number with an OTP
+sender: +919876543210
+body: Your OTP is 042881.
+expect.category: PERSONAL
+expect.otp: 042881
+expect.txn: none
+expect.reminder: none
+
 ### case: otp with suffix S
 sender: VM-KVBANK-S
 body: 482913 is your OTP for login. Valid for 5 mins. Do not share it with anyone.

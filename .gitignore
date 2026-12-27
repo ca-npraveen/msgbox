@@ -13,3 +13,19 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Signing keys and passwords. Never commit these.
+keystore.properties
+*.jks
+*.keystore
+
+# Build outputs
+/dist
+*.apk
+*.aab
+
+# Local design files
+/design
+/MsgBox_Redesign_Kit.zip
+/build
+/app/build

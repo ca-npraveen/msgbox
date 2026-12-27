@@ -1,8 +1,15 @@
+import java.util.Properties
+
 plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.compose.compiler)
   alias(libs.plugins.ksp)
   alias(libs.plugins.kotlin.serialization)
+}
+
+// The upload key stays outside Git. Without keystore.properties, release builds are left unsigned.
+val signing = Properties().apply {
+  rootProject.file("keystore.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
 }
 
 android {
@@ -12,15 +19,26 @@ android {
     applicationId = "com.inboxsorter.app"
     minSdk = 29
     targetSdk = 37
-    versionCode = 1
-    versionName = "1.0"
+    versionCode = 2
+    versionName = "1.0.0"
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+  }
+
+  signingConfigs {
+    if (signing.isNotEmpty()) create("release") {
+      storeFile = rootProject.file(signing.getProperty("storeFile"))
+      storePassword = signing.getProperty("storePassword")
+      keyAlias = signing.getProperty("keyAlias")
+      keyPassword = signing.getProperty("keyPassword")
+    }
   }
 
   buildTypes {
     release {
-      isMinifyEnabled = false
-      proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+      signingConfig = signingConfigs.findByName("release")
+      isMinifyEnabled = true
+      isShrinkResources = true
+      proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
     }
   }
   compileOptions {
@@ -90,6 +108,11 @@ dependencies {
   implementation(libs.androidx.work.runtime.ktx)
   implementation(libs.kotlinx.serialization.json)
   implementation(libs.androidx.biometric)
+  constraints {
+    implementation(libs.androidx.fragment) {
+      because("Biometric pulls in FragmentActivity 1.2.5, which rejects the Activity Result API request codes")
+    }
+  }
 }
 
 ksp {

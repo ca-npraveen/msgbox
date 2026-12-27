@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.provider.DocumentsContract
 import android.provider.Telephony.Sms
 import androidx.room.withTransaction
 import com.inboxsorter.app.data.db.AppDatabase
@@ -23,6 +24,8 @@ import com.inboxsorter.app.domain.backup.RestoreIndex
 import com.inboxsorter.app.domain.backup.SmsIdentity
 import com.inboxsorter.app.domain.classify.Category
 import com.inboxsorter.app.domain.reminders.ReminderKind
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -49,6 +52,7 @@ class BackupRepository(
 
   suspend fun export(uri: Uri): Int = withContext(Dispatchers.IO) {
     mutex.withLock {
+      check(role.held()) { "Set MsgBox as the default SMS app first" }
       check(context.checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED) {
         "SMS read access is required"
       }
@@ -77,9 +81,41 @@ class BackupRepository(
     }
   }
 
+  /** Writes a dated file and keeps the newest [KEPT]. Only files this app named are ever removed. */
+  suspend fun exportToFolder(tree: Uri): Int = withContext(Dispatchers.IO) {
+    val resolver = context.contentResolver
+    val folderId = DocumentsContract.getTreeDocumentId(tree)
+    val folder = DocumentsContract.buildDocumentUriUsingTree(tree, folderId)
+    val name = PREFIX + DateTimeFormatter.ofPattern("uuuuMMdd-HHmmss").format(LocalDateTime.now())
+    val file = checkNotNull(DocumentsContract.createDocument(resolver, folder, "application/json", name)) {
+      "The backup folder is unavailable"
+    }
+    val count = try {
+      export(file)
+    } catch (error: Exception) {
+      runCatching { DocumentsContract.deleteDocument(resolver, file) }
+      throw error
+    }
+    val saved = resolver.query(
+      DocumentsContract.buildChildDocumentsUriUsingTree(tree, folderId),
+      arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null,
+    )?.use { cursor ->
+      buildList {
+        while (cursor.moveToNext()) {
+          val title = cursor.getString(1).orEmpty()
+          if (title.startsWith(PREFIX)) add(title to cursor.getString(0))
+        }
+      }
+    }.orEmpty()
+    saved.sortedByDescending { it.first }.drop(KEPT).forEach { (_, id) ->
+      runCatching { DocumentsContract.deleteDocument(resolver, DocumentsContract.buildDocumentUriUsingTree(tree, id)) }
+    }
+    count
+  }
+
   suspend fun restore(uri: Uri): Int = withContext(Dispatchers.IO) {
     mutex.withLock {
-      check(role.held()) { "Set Inbox Sorter as the default SMS app before restoring" }
+      check(role.held()) { "Set MsgBox as the default SMS app before restoring" }
       val backup = checkNotNull(context.contentResolver.openInputStream(uri)).use {
         format.decodeFromStream<InboxBackup>(it)
       }
@@ -123,6 +159,11 @@ class BackupRepository(
       }
       inserted
     }
+  }
+
+  private companion object {
+    const val PREFIX = "msgbox-auto-"
+    const val KEPT = 4
   }
 
   private fun validate(backup: InboxBackup) {

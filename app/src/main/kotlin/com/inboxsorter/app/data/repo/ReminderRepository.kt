@@ -10,9 +10,9 @@ import com.inboxsorter.app.data.db.MessageEntity
 import com.inboxsorter.app.data.db.ReminderDao
 import com.inboxsorter.app.data.db.ReminderEntity
 import com.inboxsorter.app.domain.classify.Category
-import com.inboxsorter.app.domain.reminders.BillParser
+import com.inboxsorter.app.domain.reminders.AutoReminderAge
+import com.inboxsorter.app.domain.reminders.ReminderFinder
 import com.inboxsorter.app.domain.reminders.ReminderKind
-import com.inboxsorter.app.domain.reminders.TravelParser
 import com.inboxsorter.app.work.ReminderWorker
 import java.time.Instant
 import java.time.LocalTime
@@ -29,16 +29,17 @@ class ReminderRepository(context: Context, private val dao: ReminderDao) {
 
   suspend fun index(messages: List<MessageEntity>, labels: Map<String, String>) = updates.withLock {
     val zone = ZoneId.systemDefault()
+    val now = Instant.now()
     for (sms in messages) {
       if (sms.type != Sms.MESSAGE_TYPE_INBOX || sms.isOtp || sms.category != Category.TRANSACTION.name) continue
       val date = Instant.ofEpochMilli(sms.dateMillis).atZone(zone).toLocalDate()
-      val parsed = TravelParser.parse(sms.body, date)
-        ?: BillParser.parse(sms.body, date, sms.normalizedAddress, labels[sms.normalizedAddress] ?: sms.address)
-        ?: continue
+      val parsed = ReminderFinder.find(
+        sms.body, date, sms.normalizedAddress, labels[sms.normalizedAddress] ?: sms.normalizedAddress,
+      ) ?: continue
       val id = "${parsed.kind}-${parsed.key}"
       val existing = dao.get(id)
       if (existing != null && (existing.sourceDateMillis ?: 0) >= sms.dateMillis) continue
-      val due = parsed.date.atTime(parsed.time ?: LocalTime.of(9, 0)).atZone(zone)
+      val due = AutoReminderAge.dueIfRecent(parsed, zone, now) ?: continue
       val dayBefore = parsed.date.minusDays(1).atTime(9, 0).atZone(zone).toInstant().toEpochMilli()
       val dueMillis = due.toInstant().toEpochMilli()
       val second = if (parsed.kind == ReminderKind.BILL) dueMillis
@@ -65,7 +66,13 @@ class ReminderRepository(context: Context, private val dao: ReminderDao) {
   }
 
   suspend fun restore(reminders: List<ReminderEntity>) = updates.withLock {
-    reminders.forEach { reminder -> if (dao.get(reminder.id) == null) save(reminder) }
+    val cutoff = AutoReminderAge.cutoffMillis(Instant.now())
+    reminders.forEach { reminder ->
+      if (dao.get(reminder.id) == null) {
+        val expired = reminder.type != ReminderKind.CUSTOM.name && reminder.dueAtMillis < cutoff
+        save(if (expired) reminder.copy(status = "DISMISSED") else reminder)
+      }
+    }
   }
 
   private suspend fun change(id: String, update: (ReminderEntity) -> ReminderEntity) = updates.withLock {
